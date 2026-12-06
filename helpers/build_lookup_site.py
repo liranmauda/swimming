@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Build docs/data.js from the arena markdown files."""
+"""Build data.js at the repository root from the arena markdown files."""
 
 import json
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = ROOT / "docs"
 
 LINK = re.compile(r"\[([^\]]+)\]\(https://loglig.com:2053/Players/Details/(\d+)\)")
 TIME = re.compile(r"^(?:\d+:\d{2}\.\d{2}|00:00:00\.00)$")
@@ -146,10 +145,9 @@ def main():
         "swimmers": swimmers,
         "tables": tables,
     }
-    DOCS.mkdir(exist_ok=True)
     text = "window.SWIM_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
-    (DOCS / "data.js").write_text(text)
-    print(f"wrote {DOCS / 'data.js'} swimmers={len(swimmers)} tables={len(tables)} bytes={len(text)}")
+    (ROOT / "data.js").write_text(text)
+    print(f"wrote {ROOT / 'data.js'} swimmers={len(swimmers)} tables={len(tables)} bytes={len(text)}")
 
 
 if __name__ == "__main__":
