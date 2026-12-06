@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>שיא ומיקום — ארנה 2026</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header class="mast">
+      <h1>שיא ומיקום</h1>
+      <p class="lede">בנות ילידות 2013, 2014 ו־2015. מזינים שם מלא, סגנון ומרחק, ומקבלים את המקום והשיא מבריכת 25 מטר ומבריכת 50 מטר.</p>
+    </header>
+
+    <form id="lookup" class="panel">
+      <label>
+        שם מלא
+        <input id="name" name="name" list="name-list" autocomplete="off" required>
+        <datalist id="name-list"></datalist>
+      </label>
+      <div class="pair">
+        <label>
+          סגנון
+          <select id="stroke" name="stroke" required>
+            <option value="חזה">חזה</option>
+            <option value="חופשי">חופשי</option>
+            <option value="פרפר">פרפר</option>
+            <option value="מעורב אישי">מעורב אישי</option>
+            <option value="הכל" selected>הכל</option>
+          </select>
+        </label>
+        <label>
+          מרחק
+          <select id="distance" name="distance" required></select>
+        </label>
+      </div>
+      <label id="time-field">
+        <span>זמן <span class="optional">אופציונלי</span></span>
+        <input id="time" name="time" inputmode="decimal" autocomplete="off" aria-describedby="time-hint">
+        <span id="time-hint" class="hint">אם מוזן זמן, המקום מחושב לפיו בשתי הבריכות.</span>
+      </label>
+      <div class="actions">
+        <button type="submit">הצג</button>
+        <button type="button" id="clear" class="secondary">נקה</button>
+      </div>
+      <p id="form-note" class="form-note" role="status"></p>
+    </form>
+
+    <section id="result" class="result" aria-live="polite"></section>
+    <p id="footnote" class="footnote"></p>
+  </main>
+  <script src="data.js?v=2"></script>
+  <script src="app.js?v=4"></script>
+</body>
+</html>
