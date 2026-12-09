@@ -1,16 +1,22 @@
 const data = window.SWIM_DATA;
+const strokeOrder = ["חזה", "חופשי", "גב", "פרפר", "מעורב אישי"];
 const distancesByStroke = {
-  "חזה": ["100", "200"],
-  "חופשי": ["200", "400"],
-  "פרפר": ["100", "200"],
+  "חזה": ["50", "100", "200"],
+  "חופשי": ["50", "100", "200", "400", "800", "1500"],
+  "גב": ["50", "100", "200"],
+  "פרפר": ["50", "100", "200"],
   "מעורב אישי": ["100", "200", "400"],
-  "הכל": ["100", "200", "400"],
+  "הכל": ["50", "100", "200", "400", "800", "1500"],
 };
 
 const nameInput = document.querySelector("#name");
 const strokeInput = document.querySelector("#stroke");
 const distanceInput = document.querySelector("#distance");
-const timeInput = document.querySelector("#time");
+const timeInputs = [
+  document.querySelector("#time-minutes"),
+  document.querySelector("#time-seconds"),
+  document.querySelector("#time-millis"),
+];
 const form = document.querySelector("#lookup");
 const result = document.querySelector("#result");
 const formNote = document.querySelector("#form-note");
@@ -36,17 +42,40 @@ strokeInput.addEventListener("change", () => {
 
 distanceInput.addEventListener("change", syncTimeField);
 
-document.querySelector("#clear").addEventListener("click", () => {
-  nameInput.value = "";
-  timeInput.value = "";
-  strokeInput.value = "הכל";
-  fillDistances();
-  distanceInput.value = "הכל";
-  syncTimeField();
-  formNote.textContent = "";
-  result.replaceChildren();
-  history.replaceState(null, "", location.pathname);
-  nameInput.focus();
+for (const [index, input] of timeInputs.entries()) {
+  input.addEventListener("input", () => {
+    const hadNonDigit = /\D/.test(input.value);
+    const cleaned = input.value.replace(/\D/g, "").slice(0, Number(input.maxLength));
+    if (input.value !== cleaned) input.value = cleaned;
+    if (hadNonDigit) {
+      formNote.textContent = "אפשר להזין רק ספרות.";
+    } else if (formNote.textContent === "אפשר להזין רק ספרות.") {
+      formNote.textContent = "";
+    }
+    const next = timeInputs[index + 1];
+    if (cleaned.length === Number(input.maxLength) && next && !next.disabled) next.focus();
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Backspace" && input.value === "") {
+      const previous = timeInputs[index - 1];
+      if (previous && !previous.disabled) previous.focus();
+    }
+  });
+}
+
+document.querySelector("#clear").addEventListener("click", async () => {
+  const button = document.querySelector("#clear");
+  button.disabled = true;
+  resetForm();
+  formNote.textContent = "מנקה את המטמון…";
+  try {
+    await refreshCachedAssets();
+    location.replace(location.pathname);
+  } catch (error) {
+    formNote.textContent = "הטופס נוקה. המטמון לא התרענן.";
+    button.disabled = false;
+    nameInput.focus();
+  }
 });
 
 form.addEventListener("submit", (event) => {
@@ -56,10 +85,18 @@ form.addEventListener("submit", (event) => {
     stroke: strokeInput.value,
     distance: distanceInput.value,
   });
-  const enteredTime = activeTime();
-  if (enteredTime) params.set("time", enteredTime);
+  const entered = enteredTime();
+  if (!entered.ok) {
+    result.replaceChildren();
+    formNote.textContent = entered.message;
+    return;
+  }
+  if (entered.value) {
+    params.set("time", entered.value);
+    writeTimeInputs(entered.value);
+  }
   history.replaceState(null, "", `?${params.toString()}`);
-  show(nameInput.value, strokeInput.value, distanceInput.value, enteredTime);
+  show(nameInput.value, strokeInput.value, distanceInput.value, entered.value);
 });
 
 fillDistances();
@@ -89,22 +126,86 @@ function readQuery() {
   if (distance && [...distanceInput.options].some((option) => option.value === distance)) {
     distanceInput.value = distance;
   }
-  if (time) timeInput.value = time;
+  const timeOk = !time || writeTimeInputs(time);
   syncTimeField();
+  if (!timeOk) formNote.textContent = "אפשר להזין רק ספרות.";
   if (name) {
     nameInput.value = name;
-    show(name, strokeInput.value, distanceInput.value, activeTime());
+    const entered = enteredTime();
+    if (!timeOk || !entered.ok) {
+      formNote.textContent = entered.message || "אפשר להזין רק ספרות.";
+    } else {
+      show(name, strokeInput.value, distanceInput.value, entered.value);
+    }
   }
 }
 
 function syncTimeField() {
   const blocked = strokeInput.value === "הכל" || distanceInput.value === "הכל";
-  timeInput.disabled = blocked;
+  for (const input of timeInputs) input.disabled = blocked;
   document.querySelector("#time-field").classList.toggle("is-disabled", blocked);
 }
 
-function activeTime() {
-  return timeInput.disabled ? "" : timeInput.value.trim();
+function resetForm() {
+  nameInput.value = "";
+  clearTimeInputs();
+  strokeInput.value = "הכל";
+  fillDistances();
+  distanceInput.value = "הכל";
+  syncTimeField();
+  formNote.textContent = "";
+  result.replaceChildren();
+}
+
+function clearTimeInputs() {
+  for (const input of timeInputs) input.value = "";
+}
+
+async function refreshCachedAssets() {
+  if ("caches" in window) {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((key) => caches.delete(key)));
+  }
+  const urls = new Set();
+  const cleanDocument = new URL(location.pathname, location.origin);
+  urls.add(cleanDocument.href);
+  if (location.search) urls.add(new URL(location.pathname + location.search, location.origin).href);
+  for (const script of document.scripts) {
+    if (script.src) urls.add(script.src);
+  }
+  for (const style of document.querySelectorAll('link[rel="stylesheet"]')) {
+    if (style.href) urls.add(style.href);
+  }
+  await Promise.all([...urls].map(async (url) => {
+    const response = await fetch(url, { cache: "reload" });
+    if (!response.ok) throw new Error(String(response.status));
+  }));
+}
+
+function enteredTime() {
+  if (timeInputs[0].disabled) return { ok: true, value: "" };
+  const parts = timeInputs.map((input) => input.value);
+  if (parts.some((part) => !/^\d*$/.test(part))) {
+    return { ok: false, message: "אפשר להזין רק ספרות." };
+  }
+  if (parts.every((part) => part === "")) return { ok: true, value: "" };
+  const minutes = Number(parts[0] || "0");
+  const seconds = Number(parts[1] || "0");
+  const millis = Number((parts[2] || "0").padStart(3, "0"));
+  if (seconds >= 60) return { ok: false, message: "השניות צריכות להיות בין 00 ל־59." };
+  return {
+    ok: true,
+    value: `${minutes}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`,
+  };
+}
+
+function writeTimeInputs(raw) {
+  const parsed = parseTime(raw);
+  if (!parsed) return false;
+  timeInputs[0].value = String(parsed.minutes).padStart(2, "0");
+  timeInputs[1].value = String(parsed.seconds).padStart(2, "0");
+  timeInputs[2].value = String(parsed.millis).padStart(3, "0");
+  return true;
 }
 
 function show(rawName, stroke, distance, rawTime = "") {
@@ -119,7 +220,7 @@ function show(rawName, stroke, distance, rawTime = "") {
   const manual = rawTime.trim() ? parseTime(rawTime) : null;
   if (rawTime.trim() && !manual) {
     result.replaceChildren();
-    formNote.textContent = "הזמן צריך להיות בפורמט 1:23.45";
+    formNote.textContent = "אפשר להזין רק ספרות.";
     return;
   }
 
@@ -129,54 +230,86 @@ function show(rawName, stroke, distance, rawTime = "") {
     return;
   }
   nameInput.value = swimmer.name;
-  render(swimmer, eventNames, manual);
+  render(swimmer, eventNames, manual, stroke !== "הכל" && distance !== "הכל");
+}
+
+function splitEvent(eventName) {
+  const [distance, ...strokeParts] = eventName.split(" ");
+  return { distance, stroke: strokeParts.join(" ") };
 }
 
 function matchingEvents(stroke, distance) {
-  return data.events.filter((eventName) => {
-    const [eventDistance, ...strokeParts] = eventName.split(" ");
-    const eventStroke = strokeParts.join(" ");
-    const strokeMatches = stroke === "הכל" || stroke === eventStroke;
-    const distanceMatches = distance === "הכל" || distance === eventDistance;
+  const events = data.events.filter((eventName) => {
+    const parts = splitEvent(eventName);
+    const strokeMatches = stroke === "הכל" || stroke === parts.stroke;
+    const distanceMatches = distance === "הכל" || distance === parts.distance;
     return strokeMatches && distanceMatches;
+  });
+  if (stroke !== "הכל") return events;
+  return events.sort((leftName, rightName) => {
+    const left = splitEvent(leftName);
+    const right = splitEvent(rightName);
+    const byStroke = strokeOrder.indexOf(left.stroke) - strokeOrder.indexOf(right.stroke);
+    if (byStroke) return byStroke;
+    return distancesByStroke["הכל"].indexOf(left.distance) - distancesByStroke["הכל"].indexOf(right.distance);
   });
 }
 
-function render(swimmer, eventNames, manual) {
+function render(swimmer, eventNames, manual, specific) {
   const wrap = document.createElement("div");
   const who = document.createElement("div");
   who.className = "who";
   who.innerHTML = `<div><h2></h2><p></p></div>`;
   who.querySelector("h2").textContent = swimmer.name;
   who.querySelector("p").textContent = `${swimmer.club} · ילידת ${swimmer.year}`;
-  if (eventNames.length === 1) {
+  const shownEvents = [];
+  for (const eventName of eventNames) {
+    const cards = [25, 50]
+      .map((pool) => poolCard(swimmer, eventName, pool, manual, specific))
+      .filter(Boolean);
+    if (!cards.length) continue;
+    shownEvents.push({ eventName, cards });
+  }
+
+  if (!shownEvents.length) {
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = "אין שיא רשום במשחים האלו";
+    wrap.append(who, note);
+    result.replaceChildren(wrap);
+    return;
+  }
+
+  if (shownEvents.length === 1) {
     const eventLabel = document.createElement("p");
     eventLabel.className = "event-name";
-    eventLabel.textContent = eventNames[0];
+    eventLabel.textContent = shownEvents[0].eventName;
     who.append(eventLabel);
   }
   wrap.append(who);
 
-  for (const eventName of eventNames) {
-    const block = document.createElement("section");
-    block.className = "event-block";
-    if (eventNames.length > 1) {
-      const title = document.createElement("h3");
-      title.textContent = eventName;
-      block.append(title);
-    }
-    const pools = document.createElement("div");
-    pools.className = "pools";
-    for (const pool of [25, 50]) {
-      pools.append(poolCard(swimmer, eventName, pool, manual));
-    }
-    block.append(pools);
-    wrap.append(block);
+  for (const { eventName, cards } of shownEvents) {
+    wrap.append(eventSection(cards, shownEvents.length > 1 ? eventName : ""));
   }
   result.replaceChildren(wrap);
 }
 
-function poolCard(swimmer, eventName, pool, manual) {
+function eventSection(cards, title) {
+  const block = document.createElement("section");
+  block.className = "event-block";
+  if (title) {
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    block.append(heading);
+  }
+  const pools = document.createElement("div");
+  pools.className = "pools";
+  for (const card of cards) pools.append(card);
+  block.append(pools);
+  return block;
+}
+
+function poolCard(swimmer, eventName, pool, manual, specific) {
   const card = document.createElement("article");
   card.className = "card";
   const rows = data.tables[`${swimmer.year}|${pool}|${eventName}`] || [];
@@ -189,17 +322,16 @@ function poolCard(swimmer, eventName, pool, manual) {
 
   if (manual) {
     const others = rows.filter((row) => row.id !== swimmer.id);
-    const faster = others.filter((row) => toHundredths(row.time) < manual.hundredths).length;
+    const faster = others.filter((row) => toMilliseconds(row.time) < manual.milliseconds).length;
     appendResult(card, `${faster + 1} מתוך ${others.length + 1}`, manual.display, "זמן שהוזן");
     return card;
   }
 
   if (!hit) {
+    if (!specific) return null;
     const note = document.createElement("p");
     note.className = "meta";
-    note.textContent = rows.length === 0
-      ? "אין שיא רשום במשחה הזה."
-      : "אין לה שיא רשום במשחה הזה.";
+    note.textContent = "אין לה שיא רשום במשחה הזה.";
     card.append(note);
     return card;
   }
@@ -222,25 +354,26 @@ function appendResult(card, placeText, timeText, whenText) {
 }
 
 function parseTime(raw) {
-  const text = raw.trim().replace(",", ".");
-  const clock = text.match(/^(\d+):(\d{1,2})(?:\.(\d{1,2}))?$/);
-  const secondsOnly = text.match(/^(\d{1,2})(?:\.(\d{1,2}))?$/);
+  const text = String(raw).trim().replace(",", ".");
+  const clock = text.match(/^(\d+):(\d{1,2})(?:\.(\d{1,3}))?$/);
+  const secondsOnly = text.match(/^(\d{1,2})(?:\.(\d{1,3}))?$/);
   const match = clock || secondsOnly;
   if (!match) return null;
 
   const minutes = clock ? Number(match[1]) : 0;
   const seconds = clock ? Number(match[2]) : Number(match[1]);
-  const fraction = (match[clock ? 3 : 2] || "").padEnd(2, "0");
-  if (seconds >= 60 || fraction.length > 2) return null;
+  const fraction = match[clock ? 3 : 2] || "";
+  if (seconds >= 60 || fraction.length > 3) return null;
 
-  const hundredths = minutes * 6000 + seconds * 100 + Number(fraction || 0);
-  const display = `${minutes}:${String(seconds).padStart(2, "0")}.${fraction.padEnd(2, "0")}`;
-  return { hundredths, display };
+  const millis = Number(fraction.padEnd(3, "0") || "0");
+  const milliseconds = minutes * 60000 + seconds * 1000 + millis;
+  const display = `${minutes}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
+  return { milliseconds, display, minutes, seconds, millis };
 }
 
-function toHundredths(value) {
+function toMilliseconds(value) {
   const parsed = parseTime(value);
-  return parsed ? parsed.hundredths : Number.POSITIVE_INFINITY;
+  return parsed ? parsed.milliseconds : Number.POSITIVE_INFINITY;
 }
 
 function renderMissing(rawName) {

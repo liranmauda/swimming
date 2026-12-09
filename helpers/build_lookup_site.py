@@ -26,10 +26,19 @@ ROSTER_FILES = {
 }
 
 EVENTS = [
+    "50 חזה",
     "100 חזה",
     "200 חזה",
+    "50 חופשי",
+    "100 חופשי",
     "200 חופשי",
     "400 חופשי",
+    "800 חופשי",
+    "1500 חופשי",
+    "50 גב",
+    "100 גב",
+    "200 גב",
+    "50 פרפר",
     "100 פרפר",
     "200 פרפר",
     "100 מעורב אישי",
@@ -100,20 +109,30 @@ def parse_pb(path, year, age, pool):
 
 def parse_roster(path, year, age):
     swimmers = []
+    club_index = None
     for line in path.read_text().splitlines():
         if line.startswith("## "):
             break
         if not line.startswith("|"):
             continue
+        parts = cells(line)
+        if parts and parts[0] == "#":
+            if "אגודה" not in parts:
+                raise SystemExit(f"roster {path.name} has no club column")
+            club_index = parts.index("אגודה")
+            continue
+        if re.match(r"^\|[-: ]+\|", line):
+            continue
         link = LINK.search(line)
         if not link:
             continue
-        parts = cells(line)
+        if club_index is None or club_index >= len(parts):
+            raise SystemExit(f"bad roster row in {path.name}: {line}")
         swimmers.append(
             {
                 "name": clean_name(link.group(1)),
                 "id": link.group(2),
-                "club": parts[-1],
+                "club": parts[club_index],
                 "year": year,
                 "age": age,
             }
