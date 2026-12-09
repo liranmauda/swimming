@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>שיא ומיקום — ארנה 2026</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <main>
@@ -25,6 +25,7 @@
           <select id="stroke" name="stroke" required>
             <option value="חזה">חזה</option>
             <option value="חופשי">חופשי</option>
+            <option value="גב">גב</option>
             <option value="פרפר">פרפר</option>
             <option value="מעורב אישי">מעורב אישי</option>
             <option value="הכל" selected>הכל</option>
@@ -35,11 +36,17 @@
           <select id="distance" name="distance" required></select>
         </label>
       </div>
-      <label id="time-field">
+      <div id="time-field">
         <span>זמן <span class="optional">אופציונלי</span></span>
-        <input id="time" name="time" inputmode="decimal" autocomplete="off" aria-describedby="time-hint">
+        <div class="time-entry">
+          <input id="time-minutes" name="time-minutes" inputmode="numeric" maxlength="2" pattern="[0-9]*" autocomplete="off" placeholder="00" aria-label="דקות" aria-describedby="time-hint">
+          <span class="time-sep" aria-hidden="true">:</span>
+          <input id="time-seconds" name="time-seconds" inputmode="numeric" maxlength="2" pattern="[0-9]*" autocomplete="off" placeholder="00" aria-label="שניות" aria-describedby="time-hint">
+          <span class="time-sep" aria-hidden="true">.</span>
+          <input id="time-millis" name="time-millis" inputmode="numeric" maxlength="3" pattern="[0-9]*" autocomplete="off" placeholder="000" aria-label="אלפיות" aria-describedby="time-hint">
+        </div>
         <span id="time-hint" class="hint">אם מוזן זמן, המקום מחושב לפיו בשתי הבריכות.</span>
-      </label>
+      </div>
       <div class="actions">
         <button type="submit">הצג</button>
         <button type="button" id="clear" class="secondary">נקה</button>
@@ -50,7 +57,7 @@
     <section id="result" class="result" aria-live="polite"></section>
     <p id="footnote" class="footnote"></p>
   </main>
-  <script src="data.js?v=2"></script>
-  <script src="app.js?v=4"></script>
+  <script src="data.js?v=8"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
