@@ -4,10 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>שיאים — ארנה 2026</title>
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
+  <script>
+    document.documentElement.setAttribute("data-theme", "dark");
+    try {
+      var savedTheme = localStorage.getItem("swim-theme");
+      var themeChoice = savedTheme === "light" || savedTheme === "dark" || savedTheme === "system" ? savedTheme : "dark";
+      var themeDark = themeChoice === "dark" || (themeChoice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", themeDark ? "dark" : "light");
+    } catch (error) {}
+  </script>
 </head>
 <body>
   <main class="wide">
+    <div class="topbar">
+      <fieldset class="theme">
+        <legend class="visually-hidden">מצב תצוגה</legend>
+        <label>בהיר<input type="radio" name="theme" value="light"></label>
+        <label>כהה<input type="radio" name="theme" value="dark" checked></label>
+        <label>לפי המערכת<input type="radio" name="theme" value="system"></label>
+      </fieldset>
+    </div>
     <p class="back"><a id="back" href="index.html">חזרה לחיפוש</a></p>
     <header class="mast">
       <h1 id="title">שיאים</h1>
@@ -16,6 +33,7 @@
     <div id="list"></div>
   </main>
   <script src="data.js?v=11"></script>
+  <script src="theme.js?v=2"></script>
   <script src="list.js?v=2"></script>
 </body>
 </html>
