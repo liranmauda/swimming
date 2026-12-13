@@ -137,6 +137,8 @@ select:focus {
 
 #time-millis { width: 5.2rem; }
 
+#date-year { width: 6.2rem; }
+
 .time-sep {
   font-size: 1.35rem;
   font-weight: 700;
@@ -218,6 +220,74 @@ button.secondary:hover { background: #d7ebec; }
   font-size: 0.95rem;
 }
 
+.pool a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+
+.pool a:hover { color: var(--deep-2); }
+
+.back { margin: 0 0 12px; }
+
+.back a {
+  color: var(--deep);
+  font-weight: 650;
+  text-underline-offset: 0.16em;
+}
+
+main.wide { width: min(1100px, calc(100% - 32px)); }
+
+.sheet {
+  overflow: auto;
+  max-height: min(70vh, 720px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.records {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.records th,
+.records td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+}
+
+.records th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+  box-shadow: inset 0 -1px 0 var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.records td.num,
+.records th.num { white-space: nowrap; }
+
+.records tr.is-current td { background: #dff6f3; }
+
+.records tr.is-current { scroll-margin: 56px; }
+
+.records a {
+  color: var(--deep);
+  font-weight: 650;
+  text-underline-offset: 0.16em;
+}
+
+.records a:hover { color: var(--deep-2); }
+
 .place {
   margin: 10px 0 0;
   font-size: 2rem;
@@ -225,6 +295,12 @@ button.secondary:hover { background: #d7ebec; }
   letter-spacing: -0.03em;
   color: var(--place);
   font-variant-numeric: tabular-nums;
+}
+
+.cohort {
+  font-size: 0.58em;
+  font-weight: 650;
+  letter-spacing: 0;
 }
 
 .time {

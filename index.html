@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>שיא ומיקום — ארנה 2026</title>
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <main>
@@ -47,6 +47,17 @@
         </div>
         <span id="time-hint" class="hint">אם מוזן זמן, המקום מחושב לפיו בשתי הבריכות.</span>
       </div>
+      <div id="date-field">
+        <span>תאריך שיא מינימאלי <span class="optional">אופציונלי</span></span>
+        <div class="time-entry">
+          <input id="date-day" name="date-day" inputmode="numeric" maxlength="2" pattern="[0-9]*" autocomplete="off" placeholder="DD" aria-label="יום" aria-describedby="date-hint">
+          <span class="time-sep" aria-hidden="true">/</span>
+          <input id="date-month" name="date-month" inputmode="numeric" maxlength="2" pattern="[0-9]*" autocomplete="off" placeholder="MM" aria-label="חודש" aria-describedby="date-hint">
+          <span class="time-sep" aria-hidden="true">/</span>
+          <input id="date-year" name="date-year" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="YYYY" aria-label="שנה" aria-describedby="date-hint">
+        </div>
+        <span id="date-hint" class="hint">יוצגו רק שיאים מהתאריך הזה ואילך, והמקום יחושב רק מולם. יום דורש חודש ושנה, וחודש דורש שנה.</span>
+      </div>
       <div class="actions">
         <button type="submit">הצג</button>
         <button type="button" id="clear" class="secondary">נקה</button>
@@ -58,6 +69,6 @@
     <p id="footnote" class="footnote"></p>
   </main>
   <script src="data.js?v=11"></script>
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>
