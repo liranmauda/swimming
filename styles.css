@@ -186,6 +186,11 @@ button.secondary:hover { background: #d7ebec; }
 }
 
 .who h2 { margin: 0; font-size: 1.55rem; }
+.who h2 a {
+  color: var(--deep);
+  text-underline-offset: 0.16em;
+}
+.who h2 a:hover { color: var(--deep-2); }
 .who p { margin: 4px 0 0; color: var(--muted); }
 
 .event-block + .event-block { margin-top: 22px; }

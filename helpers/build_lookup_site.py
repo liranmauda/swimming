@@ -35,6 +35,8 @@ EVENTS = [
     "400 חופשי",
     "800 חופשי",
     "1500 חופשי",
+    "1600 חופשי",
+    "3000 מטר חופשי",
     "50 גב",
     "100 גב",
     "200 גב",
@@ -110,6 +112,7 @@ def parse_pb(path, year, age, pool):
 def parse_roster(path, year, age):
     swimmers = []
     club_index = None
+    updated_index = None
     for line in path.read_text().splitlines():
         if line.startswith("## "):
             break
@@ -120,6 +123,8 @@ def parse_roster(path, year, age):
             if "אגודה" not in parts:
                 raise SystemExit(f"roster {path.name} has no club column")
             club_index = parts.index("אגודה")
+            if "עדכון אחרון" in parts:
+                updated_index = parts.index("עדכון אחרון")
             continue
         if re.match(r"^\|[-: ]+\|", line):
             continue
@@ -128,15 +133,22 @@ def parse_roster(path, year, age):
             continue
         if club_index is None or club_index >= len(parts):
             raise SystemExit(f"bad roster row in {path.name}: {line}")
-        swimmers.append(
-            {
-                "name": clean_name(link.group(1)),
-                "id": link.group(2),
-                "club": parts[club_index],
-                "year": year,
-                "age": age,
-            }
-        )
+        swimmer = {
+            "name": clean_name(link.group(1)),
+            "id": link.group(2),
+            "club": parts[club_index],
+            "year": year,
+            "age": age,
+        }
+        if updated_index is not None:
+            if updated_index >= len(parts):
+                raise SystemExit(f"bad roster row in {path.name}: {line}")
+            updated = parts[updated_index]
+            if updated and not DATE.fullmatch(updated):
+                raise SystemExit(f"bad update date in {path.name}: {line}")
+            if updated:
+                swimmer["updated"] = updated
+        swimmers.append(swimmer)
     return swimmers
 
 
