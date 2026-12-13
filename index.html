@@ -4,10 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>שיא ומיקום — ארנה 2026</title>
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
+  <script>
+    document.documentElement.setAttribute("data-theme", "dark");
+    try {
+      var savedTheme = localStorage.getItem("swim-theme");
+      var themeChoice = savedTheme === "light" || savedTheme === "dark" || savedTheme === "system" ? savedTheme : "dark";
+      var themeDark = themeChoice === "dark" || (themeChoice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", themeDark ? "dark" : "light");
+    } catch (error) {}
+  </script>
 </head>
 <body>
   <main>
+    <div class="topbar">
+      <fieldset class="theme">
+        <legend class="visually-hidden">מצב תצוגה</legend>
+        <label>בהיר<input type="radio" name="theme" value="light"></label>
+        <label>כהה<input type="radio" name="theme" value="dark" checked></label>
+        <label>לפי המערכת<input type="radio" name="theme" value="system"></label>
+      </fieldset>
+    </div>
     <header class="mast">
       <h1>שיא ומיקום</h1>
       <p class="lede">בנות ילידות 2013, 2014 ו־2015. מזינים שם מלא, סגנון ומרחק, ומקבלים את המקום והשיא מבריכת 25 מטר ומבריכת 50 מטר.</p>
@@ -69,6 +86,7 @@
     <p id="footnote" class="footnote"></p>
   </main>
   <script src="data.js?v=11"></script>
+  <script src="theme.js?v=2"></script>
   <script src="app.js?v=21"></script>
 </body>
 </html>
