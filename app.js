@@ -2,11 +2,11 @@ const data = window.SWIM_DATA;
 const strokeOrder = ["חזה", "חופשי", "גב", "פרפר", "מעורב אישי"];
 const distancesByStroke = {
   "חזה": ["50", "100", "200"],
-  "חופשי": ["50", "100", "200", "400", "800", "1500"],
+  "חופשי": ["50", "100", "200", "400", "800", "1500", "1600", "3000"],
   "גב": ["50", "100", "200"],
   "פרפר": ["50", "100", "200"],
   "מעורב אישי": ["100", "200", "400"],
-  "הכל": ["50", "100", "200", "400", "800", "1500"],
+  "הכל": ["50", "100", "200", "400", "800", "1500", "1600", "3000"],
 };
 
 const nameInput = document.querySelector("#name");
@@ -234,6 +234,8 @@ function show(rawName, stroke, distance, rawTime = "") {
 }
 
 function splitEvent(eventName) {
+  const meters = eventName.match(/^(\d+)\s+מטר\s+(.+)$/);
+  if (meters) return { distance: meters[1], stroke: meters[2] };
   const [distance, ...strokeParts] = eventName.split(" ");
   return { distance, stroke: strokeParts.join(" ") };
 }
@@ -259,9 +261,28 @@ function render(swimmer, eventNames, manual, specific) {
   const wrap = document.createElement("div");
   const who = document.createElement("div");
   who.className = "who";
-  who.innerHTML = `<div><h2></h2><p></p></div>`;
-  who.querySelector("h2").textContent = swimmer.name;
-  who.querySelector("p").textContent = `${swimmer.club} · ילידת ${swimmer.year}`;
+  const identity = document.createElement("div");
+  const heading = document.createElement("h2");
+  const url = logligUrl(swimmer);
+  if (url) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = swimmer.name;
+    heading.append(link);
+  } else {
+    heading.textContent = swimmer.name;
+  }
+  const meta = document.createElement("p");
+  meta.textContent = `${swimmer.club} · ילידת ${swimmer.year}`;
+  identity.append(heading, meta);
+  if (swimmer.updated) {
+    const updated = document.createElement("p");
+    updated.textContent = `עדכון אחרון: ${swimmer.updated}`;
+    identity.append(updated);
+  }
+  who.append(identity);
   const shownEvents = [];
   for (const eventName of eventNames) {
     const cards = [25, 50]
@@ -404,6 +425,11 @@ function renderMissing(rawName) {
     box.append(list);
   }
   result.replaceChildren(box);
+}
+
+function logligUrl(swimmer) {
+  if (!/^\d+$/.test(swimmer.id || "")) return "";
+  return `https://loglig.com:2053/Players/Details/${swimmer.id}`;
 }
 
 function normalize(value) {
