@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>שיא ומיקום — ארנה 2026</title>
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=13">
   <script>
     document.documentElement.setAttribute("data-theme", "dark");
     try {
@@ -75,6 +75,28 @@
         </div>
         <span id="date-hint" class="hint">יוצגו רק שיאים מהתאריך הזה ואילך, והמקום יחושב רק מולם. יום דורש חודש ושנה, וחודש דורש שנה.</span>
       </div>
+      <div class="advanced-block">
+        <button type="button" id="advanced" class="secondary" aria-expanded="false" aria-controls="advanced-panel">מתקדם</button>
+        <div id="advanced-panel" class="advanced" hidden>
+          <fieldset class="options">
+            <legend class="visually-hidden">אפשרויות מתקדמות</legend>
+            <div class="option">
+              <label class="check">
+                <input id="season-rank" type="checkbox" aria-describedby="season-rank-hint">
+                השוואה מול העונה של השיא (לא כולל עונות קודמות)
+              </label>
+              <p id="season-rank-hint" class="hint">המקום מחושב מול בנות אותו שנתון בעונה שבה נקבע השיא.</p>
+            </div>
+            <div class="option">
+              <label class="check">
+                <input id="season-through" type="checkbox" aria-describedby="season-through-hint">
+                השוואה מול העונה של השיא (כולל עונות קודמות)
+              </label>
+              <p id="season-through-hint" class="hint">המקום מחושב מול בנות אותו שנתון בעונה שבה נקבע השיא ובעונות שלפניה, בלי עונות שאחרי.</p>
+            </div>
+          </fieldset>
+        </div>
+      </div>
       <div class="actions">
         <button type="submit">הצג</button>
         <button type="button" id="clear" class="secondary">נקה</button>
@@ -85,8 +107,8 @@
     <section id="result" class="result" aria-live="polite"></section>
     <p id="footnote" class="footnote"></p>
   </main>
-  <script src="data.js?v=11"></script>
+  <script src="data.js?v=12"></script>
   <script src="theme.js?v=2"></script>
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>

@@ -263,6 +263,72 @@ button.secondary {
 
 button.secondary:hover { background: var(--foam-2); }
 
+.advanced-block {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.advanced {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.advanced[hidden] { display: none; }
+
+.advanced .options {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.option {
+  display: grid;
+  gap: 4px;
+}
+
+.option.is-disabled {
+  opacity: 0.45;
+}
+
+.option.is-disabled .check {
+  cursor: not-allowed;
+}
+
+.advanced .hint { margin: 0; }
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.15rem;
+  padding: 0;
+  accent-color: var(--deep);
+  flex: 0 0 auto;
+}
+
+#advanced.is-on {
+  background: var(--deep);
+  color: var(--on-deep);
+}
+
+#advanced.is-on:hover { background: var(--deep-2); }
+
 .form-note { min-height: 1.2em; margin: 0; }
 
 .result { margin-top: 18px; }
@@ -391,12 +457,23 @@ main.wide { width: min(1100px, calc(100% - 32px)); }
   letter-spacing: 0;
 }
 
+.season-label {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.42em;
+  font-weight: 650;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
 .time {
   margin: 2px 0 0;
   font-size: 1.7rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.time.lone { margin-top: 10px; }
 
 .when,
 .meta { margin: 8px 0 0; }
