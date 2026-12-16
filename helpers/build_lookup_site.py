@@ -24,6 +24,14 @@ ROSTER_FILES = {
     "girls-2014.md": (2014, 12),
     "girls-2013.md": (2013, 13),
 }
+SEASON_FILES = {
+    "season-results-2015.json": 2015,
+    "season-results-2014.json": 2014,
+}
+# A birth year is ranked by season only when most of the roster has season results.
+SEASON_COVERAGE_MIN = 0.8
+SEASON_DATE = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
+SEASON_LABEL = re.compile(r"\d{4}-\d{4}")
 
 EVENTS = [
     "50 חזה",
@@ -152,6 +160,130 @@ def parse_roster(path, year, age):
     return swimmers
 
 
+def date_sort_key(value):
+    match = SEASON_DATE.fullmatch(value)
+    if not match:
+        return (0, 0, 0)
+    day, month, year = (int(part) for part in match.groups())
+    return (year, month, day)
+
+
+def season_of(value):
+    """Swimming season starts on 1 September: 10.10.2025 is 2025-2026."""
+    match = SEASON_DATE.fullmatch(value.strip())
+    if not match:
+        return ""
+    month = int(match.group(2))
+    year = int(match.group(3))
+    if month < 1 or month > 12:
+        return ""
+    start = year if month >= 9 else year - 1
+    return f"{start}-{start + 1}"
+
+
+def keep_best(bucket, row):
+    seconds = to_seconds(row["time"])
+    current = bucket.get(row["id"])
+    if current is None or seconds < current[0] - 1e-9:
+        bucket[row["id"]] = (seconds, row)
+        return
+    if abs(seconds - current[0]) <= 1e-9 and date_sort_key(row["date"]) < date_sort_key(current[1]["date"]):
+        bucket[row["id"]] = (seconds, row)
+
+
+def parse_season_file(path, year, by_id):
+    raw = json.loads(path.read_text())
+    buckets = {}
+    covered = set()
+    for sid, swimmer in (raw.get("swimmers") or {}).items():
+        roster = by_id.get(sid)
+        if roster is None or roster["year"] != year:
+            continue
+        for label, payload in (swimmer.get("seasons") or {}).items():
+            if not SEASON_LABEL.fullmatch(str(label)) or not isinstance(payload, dict):
+                continue
+            for event, pools in payload.items():
+                if event not in EVENTS or not isinstance(pools, dict):
+                    continue
+                for pool, swims in pools.items():
+                    if pool not in ("25", "50") or not isinstance(swims, list):
+                        continue
+                    key = f"{year}|{label}|{pool}|{event}"
+                    for swim in swims:
+                        if not isinstance(swim, list) or len(swim) < 2:
+                            continue
+                        date = str(swim[0]).strip()
+                        swim_time = str(swim[1]).strip()
+                        if not TIME.fullmatch(swim_time) or swim_time == "00:00:00.00":
+                            continue
+                        if not SEASON_DATE.fullmatch(date):
+                            continue
+                        covered.add(sid)
+                        keep_best(buckets.setdefault(key, {}), {
+                            "id": sid,
+                            "name": roster["name"],
+                            "club": roster["club"],
+                            "time": swim_time,
+                            "date": date,
+                        })
+    return buckets, covered
+
+
+def merge_records_into_seasons(buckets, tables, by_id, covered_by_year):
+    roster_counts = {}
+    for swimmer in by_id.values():
+        roster_counts[swimmer["year"]] = roster_counts.get(swimmer["year"], 0) + 1
+    for key, rows in tables.items():
+        year_text, pool, event = key.split("|", 2)
+        year = int(year_text)
+        roster = roster_counts.get(year, 0)
+        covered = len(covered_by_year.get(year, ()))
+        if roster == 0 or covered / roster < SEASON_COVERAGE_MIN:
+            continue
+        for row in rows:
+            season = season_of(row["date"])
+            bucket = buckets.get(f"{year}|{season}|{pool}|{event}") if season else None
+            if bucket is None:
+                continue
+            keep_best(bucket, {
+                "id": row["id"],
+                "name": row["name"],
+                "club": row["club"],
+                "time": row["time"],
+                "date": row["date"],
+            })
+    return roster_counts
+
+
+def season_rows(buckets):
+    seasons = {}
+    for key in sorted(buckets):
+        rows = [item[1] for item in buckets[key].values()]
+        if not rows:
+            continue
+        rows.sort(key=lambda row: (to_seconds(row["time"]), row["name"], row["id"]))
+        seasons[key] = rows
+    return seasons
+
+
+def load_seasons(by_id, tables):
+    buckets = {}
+    covered_by_year = {}
+    for name, year in SEASON_FILES.items():
+        path = ROOT / name
+        if not path.exists():
+            continue
+        file_buckets, covered = parse_season_file(path, year, by_id)
+        buckets.update(file_buckets)
+        covered_by_year[year] = covered
+    roster_counts = merge_records_into_seasons(buckets, tables, by_id, covered_by_year)
+    coverage = {}
+    for year, covered in covered_by_year.items():
+        if covered and roster_counts.get(year):
+            coverage[str(year)] = len(covered)
+    return season_rows(buckets), coverage
+
+
 def main():
     swimmers = []
     tables = {}
@@ -170,15 +302,23 @@ def main():
     if len(names) != len(set(names)):
         raise SystemExit("duplicate swimmer name")
 
+    by_id = {swimmer["id"]: swimmer for swimmer in swimmers}
+    seasons, coverage = load_seasons(by_id, tables)
     payload = {
         "asOf": as_of,
         "events": EVENTS,
         "swimmers": swimmers,
         "tables": tables,
+        "seasonCoverageMin": SEASON_COVERAGE_MIN,
+        "seasonCoverage": coverage,
+        "seasons": seasons,
     }
     text = "window.SWIM_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n"
     (ROOT / "data.js").write_text(text)
-    print(f"wrote {ROOT / 'data.js'} swimmers={len(swimmers)} tables={len(tables)} bytes={len(text)}")
+    print(
+        f"wrote {ROOT / 'data.js'} swimmers={len(swimmers)} tables={len(tables)} "
+        f"seasons={len(seasons)} coverage={coverage} bytes={len(text)}"
+    )
 
 
 if __name__ == "__main__":

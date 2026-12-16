@@ -27,6 +27,14 @@ const result = document.querySelector("#result");
 const formNote = document.querySelector("#form-note");
 const footnote = document.querySelector("#footnote");
 const nameList = document.querySelector("#name-list");
+const advancedButton = document.querySelector("#advanced");
+const advancedPanel = document.querySelector("#advanced-panel");
+const seasonRankInput = document.querySelector("#season-rank");
+const seasonThroughInput = document.querySelector("#season-through");
+const dateHint = document.querySelector("#date-hint");
+const timeHint = document.querySelector("#time-hint");
+const dateHintDefault = dateHint.textContent;
+const timeHintDefault = timeHint.textContent;
 
 const byName = new Map(data.swimmers.map((swimmer) => [normalize(swimmer.name), swimmer]));
 
@@ -47,6 +55,23 @@ distanceInput.addEventListener("change", syncTimeField);
 
 bindDigitInputs(timeInputs);
 bindDigitInputs(dateInputs);
+
+advancedButton.addEventListener("click", () => {
+  const willOpen = advancedPanel.hidden;
+  advancedPanel.hidden = !willOpen;
+  advancedButton.setAttribute("aria-expanded", String(willOpen));
+  if (willOpen) (seasonRankInput.disabled ? seasonThroughInput : seasonRankInput).focus();
+});
+
+seasonRankInput.addEventListener("change", () => {
+  syncSeasonChoices();
+  if (nameInput.value.trim()) form.requestSubmit();
+});
+
+seasonThroughInput.addEventListener("change", () => {
+  syncSeasonChoices();
+  if (nameInput.value.trim()) form.requestSubmit();
+});
 
 document.querySelector("#clear").addEventListener("click", async () => {
   const button = document.querySelector("#clear");
@@ -86,8 +111,10 @@ form.addEventListener("submit", (event) => {
     params.set("date", dated.value);
     writeDateInputs(dated.value);
   }
+  const compare = compareMode();
+  if (compare) params.set("compare", compare);
   history.replaceState(null, "", `?${params.toString()}`);
-  show(nameInput.value, strokeInput.value, distanceInput.value, entered.value, dated.minimum);
+  show(nameInput.value, strokeInput.value, distanceInput.value, entered.value, dated.minimum, compare);
 });
 
 fillDistances();
@@ -113,6 +140,14 @@ function readQuery() {
   const distance = params.get("distance");
   const time = params.get("time");
   const date = params.get("date");
+  const compare = params.get("compare") === "through" ? "through" : params.get("compare") === "season" ? "season" : "";
+  seasonRankInput.checked = compare === "season";
+  seasonThroughInput.checked = compare === "through";
+  if (compare) {
+    advancedPanel.hidden = false;
+    advancedButton.setAttribute("aria-expanded", "true");
+  }
+  syncSeasonChoices();
   if (stroke && distancesByStroke[stroke]) strokeInput.value = stroke;
   fillDistances();
   if (distance && [...distanceInput.options].some((option) => option.value === distance)) {
@@ -132,8 +167,10 @@ function readQuery() {
     } else if (!dateOk || !dated.ok) {
       formNote.textContent = dated.message || "התאריך צריך להיות בפורמט DD/MM/YYYY.";
     } else {
-      show(name, strokeInput.value, distanceInput.value, entered.value, dated.minimum);
+      show(name, strokeInput.value, distanceInput.value, entered.value, dated.minimum, compare);
     }
+  } else if (compare) {
+    setFootnote(null, compare, null);
   }
 }
 
@@ -151,8 +188,13 @@ function resetForm() {
   fillDistances();
   distanceInput.value = "הכל";
   syncTimeField();
+  seasonRankInput.checked = false;
+  seasonThroughInput.checked = false;
+  advancedPanel.hidden = true;
+  advancedButton.setAttribute("aria-expanded", "false");
+  syncSeasonChoices();
   formNote.textContent = "";
-  setFootnote(null);
+  setFootnote(null, "", null);
   result.replaceChildren();
 }
 
@@ -234,8 +276,51 @@ function bindDigitInputs(inputs) {
   }
 }
 
-function setFootnote(minimum) {
+function compareMode() {
+  if (seasonThroughInput.checked) return "through";
+  if (seasonRankInput.checked) return "season";
+  return "";
+}
+
+function syncSeasonChoices() {
+  const throughOn = seasonThroughInput.checked;
+  const seasonOn = seasonRankInput.checked;
+  seasonRankInput.disabled = throughOn;
+  seasonThroughInput.disabled = seasonOn;
+  seasonRankInput.closest(".option").classList.toggle("is-disabled", throughOn);
+  seasonThroughInput.closest(".option").classList.toggle("is-disabled", seasonOn);
+  syncHints();
+}
+
+function syncHints() {
+  const compare = compareMode();
+  dateHint.textContent = compare === "through"
+    ? "יוצגו רק שיאים מהתאריך הזה ואילך. המקום מחושב לפי העונה שבה נקבע השיא ובעונות שלפניה. יום דורש חודש ושנה, וחודש דורש שנה."
+    : compare === "season"
+      ? "יוצגו רק שיאים מהתאריך הזה ואילך. המקום מחושב לפי העונה שבה נקבע השיא. יום דורש חודש ושנה, וחודש דורש שנה."
+      : dateHintDefault;
+  timeHint.textContent = compare === "through"
+    ? "אם מוזן זמן, המקום מחושב לפיו בעונה שבה נקבע השיא ובעונות שלפניה, בשתי הבריכות."
+    : compare === "season"
+      ? "אם מוזן זמן, המקום מחושב לפיו בעונה שבה נקבע השיא, בשתי הבריכות."
+      : timeHintDefault;
+  advancedButton.classList.toggle("is-on", Boolean(compare));
+}
+
+function setFootnote(minimum, compare = "", year = null) {
   const asOf = data.asOf ? `הנתונים נכונים ל־${data.asOf}. ` : "";
+  if (compare && year && !seasonRankAvailable(year)) {
+    footnote.textContent = `${asOf}${seasonUnavailableText(year)}`;
+    return;
+  }
+  if (compare) {
+    const windowText = minimum ? ` מוצגים רק שיאים מהתאריך ${formatCutoff(minimum)} ואילך.` : "";
+    const rule = compare === "through"
+      ? "המקום הוא בין הבנות ילידות אותו שנתון לפי התוצאה הטובה שלהן באותו משחה בעונה שבה נקבע השיא ובעונות שלפניה."
+      : "המקום הוא בין הבנות ילידות אותו שנתון שיש להן תוצאה באותו משחה בעונה שבה נקבע השיא.";
+    footnote.textContent = `${asOf}${rule}${windowText} יכולים להיות נתונים חסרים.`;
+    return;
+  }
   const windowText = minimum ? ` מהתאריך ${formatCutoff(minimum)} ואילך` : "";
   footnote.textContent = `${asOf}המקום הוא בין הבנות שיש להן שיא רשום באותו משחה ושהמערכת רשמה${windowText}. יכולים להיות נתונים חסרים.`;
 }
@@ -328,9 +413,8 @@ function recordOnOrAfter(value, minimum) {
   return recordKey >= minKey;
 }
 
-function show(rawName, stroke, distance, rawTime = "", minimum = null) {
+function show(rawName, stroke, distance, rawTime = "", minimum = null, compare = "") {
   formNote.textContent = "";
-  setFootnote(minimum);
   const eventNames = matchingEvents(stroke, distance);
   if (!eventNames.length) {
     result.replaceChildren();
@@ -346,12 +430,13 @@ function show(rawName, stroke, distance, rawTime = "", minimum = null) {
   }
 
   const swimmer = byName.get(normalize(rawName));
+  setFootnote(minimum, compare, swimmer ? swimmer.year : null);
   if (!swimmer) {
     renderMissing(rawName);
     return;
   }
   nameInput.value = swimmer.name;
-  render(swimmer, eventNames, manual, stroke !== "הכל" && distance !== "הכל", minimum);
+  render(swimmer, eventNames, manual, stroke !== "הכל" && distance !== "הכל", minimum, compare);
 }
 
 function splitEvent(eventName) {
@@ -378,7 +463,7 @@ function matchingEvents(stroke, distance) {
   });
 }
 
-function render(swimmer, eventNames, manual, specific, minimum) {
+function render(swimmer, eventNames, manual, specific, minimum, compare) {
   const wrap = document.createElement("div");
   const who = document.createElement("div");
   who.className = "who";
@@ -407,7 +492,7 @@ function render(swimmer, eventNames, manual, specific, minimum) {
   const shownEvents = [];
   for (const eventName of eventNames) {
     const cards = [25, 50]
-      .map((pool) => poolCard(swimmer, eventName, pool, manual, specific, minimum))
+      .map((pool) => poolCard(swimmer, eventName, pool, manual, specific, minimum, compare))
       .filter(Boolean);
     if (!cards.length) continue;
     shownEvents.push({ eventName, cards });
@@ -453,20 +538,15 @@ function eventSection(cards, title) {
   return block;
 }
 
-function poolCard(swimmer, eventName, pool, manual, specific, minimum) {
-  const card = document.createElement("article");
-  card.className = "card";
+function poolCard(swimmer, eventName, pool, manual, specific, minimum, compare) {
   const rows = data.tables[`${swimmer.year}|${pool}|${eventName}`] || [];
   const qualifying = datedRows(rows, minimum);
   const hit = qualifying.find((row) => row.id === swimmer.id);
+  if (compare) return seasonPoolCard(swimmer, eventName, pool, manual, specific, minimum, rows, hit, compare);
 
-  const poolLabel = document.createElement("h3");
-  poolLabel.className = "pool";
-  const poolLink = document.createElement("a");
-  poolLink.href = tableUrl(swimmer, eventName, pool);
-  poolLink.textContent = `בריכת ${pool} מטר`;
-  poolLabel.append(poolLink);
-  card.append(poolLabel);
+  const card = document.createElement("article");
+  card.className = "card";
+  card.append(poolHeading(tableUrl(swimmer, eventName, pool), pool));
 
   if (manual) {
     const others = qualifying.filter((row) => row.id !== swimmer.id);
@@ -493,7 +573,85 @@ function poolCard(swimmer, eventName, pool, manual, specific, minimum) {
   return card;
 }
 
-function appendResult(card, rank, total, year, timeText, whenText) {
+function seasonPoolCard(swimmer, eventName, pool, manual, specific, minimum, rows, hit, compare) {
+  const recorded = rows.some((row) => row.id === swimmer.id);
+  const card = document.createElement("article");
+  card.className = "card";
+
+  if (!hit && !manual) {
+    if (!specific) return null;
+    card.append(poolHeading(tableUrl(swimmer, eventName, pool), pool));
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = minimum && recorded
+      ? "השיא שלה קודם לתאריך הזה."
+      : "אין לה שיא רשום במשחה הזה.";
+    card.append(note);
+    return card;
+  }
+
+  if (!hit && manual) {
+    card.append(poolHeading("", pool));
+    appendTimeOnly(card, manual.display, "זמן שהוזן");
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = minimum && recorded
+      ? "השיא שלה קודם לתאריך הזה, אז אין עונה להשוות אליה."
+      : "אין שיא רשום במשחה הזה, אז אין עונה להשוות אליה.";
+    card.append(note);
+    return card;
+  }
+
+  const season = seasonOf(hit.date);
+  const timeText = manual ? manual.display : hit.time;
+  const whenText = manual ? "זמן שהוזן" : `${hit.date} · ${hit.meet}`;
+  const through = compare === "through";
+  const field = seasonField(swimmer.year, season, pool, eventName, through);
+  if (!season || !seasonRankAvailable(swimmer.year) || (field.length === 0 && rows.length > 1)) {
+    card.append(poolHeading("", pool));
+    appendTimeOnly(card, timeText, whenText);
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = seasonRankAvailable(swimmer.year)
+      ? "אין תוצאות עונה שמורות למשחה הזה."
+      : "אין מקום לפי עונה לשנתון הזה.";
+    card.append(note);
+    return card;
+  }
+
+  const placed = placeInField(field, swimmer, timeText);
+  const href = tableUrl(swimmer, eventName, pool, season, timeText, manual ? "" : hit.date, through);
+  card.append(poolHeading(href, pool));
+  appendResult(card, placed.rank, placed.total, swimmer.year, timeText, whenText, season, through);
+  return card;
+}
+
+function poolHeading(href, pool) {
+  const poolLabel = document.createElement("h3");
+  poolLabel.className = "pool";
+  const text = `בריכת ${pool} מטר`;
+  if (!href) {
+    poolLabel.textContent = text;
+    return poolLabel;
+  }
+  const link = document.createElement("a");
+  link.href = href;
+  link.textContent = text;
+  poolLabel.append(link);
+  return poolLabel;
+}
+
+function appendTimeOnly(card, timeText, whenText) {
+  const time = document.createElement("p");
+  time.className = "time lone";
+  time.textContent = timeText;
+  const when = document.createElement("p");
+  when.className = "when";
+  when.textContent = whenText;
+  card.append(time, when);
+}
+
+function appendResult(card, rank, total, year, timeText, whenText, season = "", through = false) {
   const place = document.createElement("p");
   place.className = "place";
   place.append(`${rank} מתוך ${total} `);
@@ -501,6 +659,12 @@ function appendResult(card, rank, total, year, timeText, whenText) {
   cohort.className = "cohort";
   cohort.textContent = `ילידות ${year}`;
   place.append(cohort);
+  if (season) {
+    const seasonLine = document.createElement("span");
+    seasonLine.className = "season-label";
+    seasonLine.textContent = through ? `עד עונת ${season}` : `עונת ${season}`;
+    place.append(seasonLine);
+  }
   const time = document.createElement("p");
   time.className = "time";
   time.textContent = timeText;
@@ -568,17 +732,125 @@ function logligUrl(swimmer) {
   return `https://loglig.com:2053/Players/Details/${swimmer.id}`;
 }
 
-function tableUrl(swimmer, eventName, pool) {
+function tableUrl(swimmer, eventName, pool, season = "", timeText = "", recordDate = "", through = false) {
   const params = new URLSearchParams({
     year: String(swimmer.year),
     pool: String(pool),
     event: eventName,
   });
   if (/^\d+$/.test(swimmer.id || "")) params.set("id", swimmer.id);
+  if (/^\d{4}-\d{4}$/.test(season)) params.set("season", season);
+  if (through) params.set("through", "1");
+  if (/^\d+:\d{2}\.\d{2,3}$/.test(timeText)) params.set("time", timeText);
+  if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(recordDate)) params.set("recordDate", recordDate);
   if (location.search.startsWith("?") && !location.search.includes("://")) {
     params.set("from", location.search);
   }
   return `list.html?${params.toString()}`;
+}
+
+function seasonOf(value) {
+  const match = String(value || "").trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (!match) return "";
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (month < 1 || month > 12) return "";
+  const start = month >= 9 ? year : year - 1;
+  return `${start}-${start + 1}`;
+}
+
+function seasonStart(label) {
+  const match = /^(\d{4})-\d{4}$/.exec(String(label || ""));
+  return match ? Number(match[1]) : NaN;
+}
+
+function seasonRows(year, season, pool, eventName) {
+  if (!season) return [];
+  const seasons = data.seasons || {};
+  return seasons[`${year}|${season}|${pool}|${eventName}`] || [];
+}
+
+function recordById(year, pool, eventName) {
+  const records = new Map();
+  for (const row of data.tables[`${year}|${pool}|${eventName}`] || []) records.set(row.id, row);
+  return records;
+}
+
+function seasonField(year, season, pool, eventName, includePrior) {
+  const limit = seasonStart(season);
+  if (!Number.isFinite(limit)) return [];
+  const records = recordById(year, pool, eventName);
+  const best = new Map();
+  const consider = (row) => {
+    const record = records.get(row.id);
+    if (record && toMilliseconds(row.time) < toMilliseconds(record.time)) return;
+    const current = best.get(row.id);
+    if (!current || toMilliseconds(row.time) < toMilliseconds(current.time)) best.set(row.id, row);
+  };
+  if (includePrior) {
+    for (const [key, rows] of Object.entries(data.seasons || {})) {
+      const parts = key.split("|");
+      if (parts.length < 4) continue;
+      const [keyYear, label, keyPool, ...eventParts] = parts;
+      if (keyYear !== String(year) || keyPool !== String(pool) || eventParts.join("|") !== eventName) continue;
+      const start = seasonStart(label);
+      if (!Number.isFinite(start) || start > limit) continue;
+      for (const row of rows) consider(row);
+    }
+  } else {
+    for (const row of seasonRows(year, season, pool, eventName)) consider(row);
+  }
+  for (const record of records.values()) {
+    const start = seasonStart(seasonOf(record.date));
+    if (!Number.isFinite(start) || start > limit) continue;
+    if (!includePrior && seasonOf(record.date) !== season) continue;
+    const current = best.get(record.id);
+    if (!current || toMilliseconds(record.time) < toMilliseconds(current.time)) best.set(record.id, record);
+  }
+  return [...best.values()];
+}
+
+function seasonRankAvailable(year) {
+  const covered = Number((data.seasonCoverage || {})[year] || 0);
+  const roster = data.swimmers.filter((swimmer) => swimmer.year === year).length;
+  const minimum = Number(data.seasonCoverageMin);
+  const ratio = Number.isFinite(minimum) ? minimum : 0.8;
+  return roster > 0 && covered / roster >= ratio;
+}
+
+function readySeasonYears() {
+  const years = [...new Set(data.swimmers.map((swimmer) => swimmer.year))];
+  return years.filter((year) => seasonRankAvailable(year)).sort((left, right) => left - right);
+}
+
+function joinYears(years) {
+  const labels = years.map(String);
+  if (labels.length <= 1) return labels[0] || "";
+  return `${labels.slice(0, -1).join(", ")} ו־${labels[labels.length - 1]}`;
+}
+
+function seasonUnavailableText(year) {
+  const ready = readySeasonYears();
+  if (!ready.length) return "אין עדיין תוצאות עונה שמורות, אז המקום לא מחושב לפי העונה.";
+  return `המקום לפי עונה זמין לילידות ${joinYears(ready)}. לילידות ${year} אין עדיין תוצאות עונה לרוב הבנות.`;
+}
+
+function compareSwimRows(left, right) {
+  const delta = toMilliseconds(left.time) - toMilliseconds(right.time);
+  if (delta) return delta;
+  const byName = String(left.name || "").localeCompare(String(right.name || ""), "he");
+  if (byName) return byName;
+  return String(left.id || "").localeCompare(String(right.id || ""), "he");
+}
+
+function placeInField(rows, swimmer, timeText) {
+  const field = rows.filter((row) => row.id !== swimmer.id);
+  field.push({ id: swimmer.id, name: swimmer.name, time: timeText });
+  field.sort(compareSwimRows);
+  return {
+    rank: field.findIndex((row) => row.id === swimmer.id) + 1,
+    total: field.length,
+  };
 }
 
 function normalize(value) {
