@@ -51,7 +51,7 @@ run_year() {
 }
 
 run_year 2015 || exit 1
-rm -f "/Users/liranmauda/github/swimming/arena-2026-added-2015.md"
+rm -f "/Users/liranmauda/github/swimming/girls-added-2015.md"
 echo "removed 2015 list"
 echo "wait 20 min"
 sleep 1200

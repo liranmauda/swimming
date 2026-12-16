@@ -20,8 +20,8 @@ FILES = {
         "added": 10,
         "total": 104,
         "files": [
-            ("25", "arena-2026-girls-11-25m.md", True),
-            ("50", "arena-2026-girls-11-50m.md", True),
+            ("25", "girls-2015-25m.md", True),
+            ("50", "girls-2015-50m.md", True),
         ],
     },
     "2014": {
@@ -29,8 +29,8 @@ FILES = {
         "added": 55,
         "total": 176,
         "files": [
-            ("25", "arena-2026-girls-12-25m.md", False),
-            ("50", "arena-2026-girls-12-50m.md", False),
+            ("25", "girls-2014-25m.md", False),
+            ("50", "girls-2014-50m.md", False),
         ],
     },
     "2013": {
@@ -38,8 +38,8 @@ FILES = {
         "added": 28,
         "total": 151,
         "files": [
-            ("25", "arena-2026-girls-13-25m.md", False),
-            ("50", "arena-2026-girls-13-50m.md", False),
+            ("25", "girls-2013-25m.md", False),
+            ("50", "girls-2013-50m.md", False),
         ],
     },
 }

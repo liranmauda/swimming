@@ -218,7 +218,7 @@ def cells(line):
 
 def roster_update_date(root, player_id):
     """Return the roster עדכון אחרון date for this player, or None."""
-    for path in sorted(root.glob("arena-2026-girls-20*.md")):
+    for path in sorted(root.glob("girls-20??.md")):
         header = None
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.startswith("|"):

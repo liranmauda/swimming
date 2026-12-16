@@ -4,7 +4,7 @@ description: >-
   Updates one swimmer's personal records (שיאים אישיים, not relays) from the
   Loglig player URL written in the arena markdown files, using a single HTTP
   request. Use when the user asks to update a swimmer's records, personal
-  bests, שיאים, or Loglig results, including when they supply a competition
+  bests, or שיאים, including when they supply a competition
   link (comp.asp, AthleticsDisciplines, AthleticsDisciplineResults) and the
   markdown has no player URL.
 ---
@@ -17,7 +17,7 @@ Do not use curl, WebFetch, or a browser against Loglig or isr.org.il. Do not fol
 
 ## Same day
 
-Before any request, read `עדכון אחרון` on that swimmer's row in `arena-2026-girls-{year}.md`. If that date is today, do not fetch her page and do not rewrite her records or her date. For a whole roster, skip every girl already updated today and request only the others.
+Before any request, read `עדכון אחרון` on that swimmer's row in `girls-{year}.md`. If that date is today, do not fetch her page and do not rewrite her records or her date. For a whole roster, skip every girl already updated today and request only the others.
 
 The script enforces this. When her roster date is today it prints `requests: 0` and `skipped: true` and opens no connection. Do not edit the pool files and do not rebuild `data.js` for a skipped swimmer. Tell the user she was already updated today.
 
@@ -29,7 +29,7 @@ From the repository root:
 python3 .cursor/skills/update-swimmer-records/scripts/fetch_records.py --name "דניאל מעודה"
 ```
 
-The script searches `arena-2026-*.md` for `[name](https://loglig.com:2053/Players/Details/ID)`. When that URL is present it requests the records page once, with `Cookie: DetailsPageVisited=visited` and the `seasonId` saved in `.cursor/skills/update-swimmer-records/season_id.txt`. It does not follow a redirect to the same URL.
+The script searches `girls-*.md` for `[name](https://loglig.com:2053/Players/Details/ID)`. When that URL is present it requests the records page once, with `Cookie: DetailsPageVisited=visited` and the `seasonId` saved in `.cursor/skills/update-swimmer-records/season_id.txt`. It does not follow a redirect to the same URL.
 
 A second player-page request happens only when Loglig redirects to a different `seasonId`. The script then saves the new id. Call the script once. If it exits non-zero, stop and report its error. Do not invent another request.
 
@@ -46,10 +46,10 @@ The script prints JSON. `records` is every personal best in the מקצוע / א�
 
 ## Apply the records
 
-Use `birth_year` to choose the files: 2015 is 11, 2014 is 12, 2013 is 13.
+Use `birth_year` to choose the files.
 
-- `arena-2026-girls-{age}-25m.md`
-- `arena-2026-girls-{age}-50m.md`
+- `girls-{birth_year}-25m.md`
+- `girls-{birth_year}-50m.md`
 
 For each record, update that pool file. Keep the row format `| # | [name](player url) | club | time | date | meet |`. Keep `**bold**` only for a swimmer the file already bolds. Times stay `M:SS.hh`, including `0:37.68`.
 
@@ -57,7 +57,7 @@ In an existing `## {event}` section, replace this swimmer's row or insert it so 
 
 If `## סיכום: {name}` already exists, recompute this swimmer's rows from the sections just written. Rank 1 says `היא הראשונה` and `—` for the swimmer ahead. Any other rank uses the existing gap wording: seconds behind the leader, then the swimmer immediately ahead. When a section contains only this swimmer, say that this place is not a comparison with the other girls.
 
-In `arena-2026-girls-{birth_year}.md`, set `עדכון אחרון` on this swimmer's roster row to the fetch date, `D.M.YYYY`. Leave every other girl's date unchanged. If that column is missing, add it and fill only this swimmer.
+In `girls-{birth_year}.md`, set `עדכון אחרון` on this swimmer's roster row to the fetch date, `D.M.YYYY`. Leave every other girl's date unchanged. If that column is missing, add it and fill only this swimmer.
 
 Run:
 
