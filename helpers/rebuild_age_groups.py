@@ -7,9 +7,9 @@ ROOT = Path("/Users/liranmauda/github/swimming")
 EVENTS = ["100 חזה", "200 חופשי", "100 פרפר", "200 פרפר", "100 מעורב אישי", "200 מעורב אישי", "400 מעורב אישי"]
 DANIEL = "דניאל מעודה"
 YEARS = {
-    "2015": {"age": "11", "roster": "arena-2026-girls-2015.md", "p25": "arena-2026-girls-11-25m.md", "p50": "arena-2026-girls-11-50m.md"},
-    "2014": {"age": "12", "roster": "arena-2026-girls-2014.md", "p25": "arena-2026-girls-12-25m.md", "p50": "arena-2026-girls-12-50m.md"},
-    "2013": {"age": "13", "roster": "arena-2026-girls-2013.md", "p25": "arena-2026-girls-13-25m.md", "p50": "arena-2026-girls-13-50m.md"},
+    "2015": {"age": "11", "roster": "girls-2015.md", "p25": "girls-2015-25m.md", "p50": "girls-2015-50m.md"},
+    "2014": {"age": "12", "roster": "girls-2014.md", "p25": "girls-2014-25m.md", "p50": "girls-2014-50m.md"},
+    "2013": {"age": "13", "roster": "girls-2013.md", "p25": "girls-2013-25m.md", "p50": "girls-2013-50m.md"},
 }
 # Rosters were already expanded. Recomputing "new" from the current files would be 0.
 ADDED = {"2015": 10, "2014": 55, "2013": 28}

@@ -20,9 +20,9 @@ RELAYS = {
     "2013": ["83078", "83077", "83085", "83086"],
 }
 ROSTER = {
-    "2015": "arena-2026-girls-2015.md",
-    "2014": "arena-2026-girls-2014.md",
-    "2013": "arena-2026-girls-2013.md",
+    "2015": "girls-2015.md",
+    "2014": "girls-2014.md",
+    "2013": "girls-2013.md",
 }
 EXPECT = {"2015": 10, "2014": 55, "2013": 28}
 KNOWN_2015 = {
@@ -107,7 +107,7 @@ def write_list(year, girls):
     for i, s in enumerate(rows, 1):
         lines.append(f"| {i} | [{s['name']}](https://loglig.com:2053/Players/Details/{s['id']}) | {s['club']} |")
     lines.append("")
-    path = ROOT / f"arena-2026-added-{year}.md"
+    path = ROOT / f"girls-added-{year}.md"
     path.write_text("\n".join(lines), encoding="utf-8")
     Path(f"/tmp/added_ids_{year}.txt").write_text("\n".join(s["id"] for s in rows) + "\n", encoding="utf-8")
     Path("/tmp/added_by_year.json").write_text(json.dumps({year: girls}, ensure_ascii=False), encoding="utf-8")
