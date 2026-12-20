@@ -31,6 +31,15 @@ const advancedButton = document.querySelector("#advanced");
 const advancedPanel = document.querySelector("#advanced-panel");
 const seasonRankInput = document.querySelector("#season-rank");
 const seasonThroughInput = document.querySelector("#season-through");
+const ageCompareInput = document.querySelector("#age-compare");
+const ageYearsPanel = document.querySelector("#age-years");
+const ageYearNote = document.querySelector("#age-year-note");
+const ageYearInputs = [...document.querySelectorAll("#age-years input")];
+const peerCompareInput = document.querySelector("#peer-compare");
+const peerYearsPanel = document.querySelector("#peer-years");
+const peerYearNote = document.querySelector("#peer-year-note");
+const peerYearInputs = [...document.querySelectorAll("#peer-years input")];
+const AGE_YEARS = [2015, 2014, 2013];
 const dateHint = document.querySelector("#date-hint");
 const timeHint = document.querySelector("#time-hint");
 const dateHintDefault = dateHint.textContent;
@@ -60,18 +69,44 @@ advancedButton.addEventListener("click", () => {
   const willOpen = advancedPanel.hidden;
   advancedPanel.hidden = !willOpen;
   advancedButton.setAttribute("aria-expanded", String(willOpen));
-  if (willOpen) (seasonRankInput.disabled ? seasonThroughInput : seasonRankInput).focus();
+  if (willOpen) {
+    const target = [seasonRankInput, seasonThroughInput, ageCompareInput, peerCompareInput].find((input) => !input.disabled);
+    if (target) target.focus();
+  }
 });
 
 seasonRankInput.addEventListener("change", () => {
-  syncSeasonChoices();
+  syncAdvancedChoices();
   if (nameInput.value.trim()) form.requestSubmit();
 });
 
 seasonThroughInput.addEventListener("change", () => {
-  syncSeasonChoices();
+  syncAdvancedChoices();
   if (nameInput.value.trim()) form.requestSubmit();
 });
+
+ageCompareInput.addEventListener("change", () => {
+  syncAdvancedChoices();
+  if (nameInput.value.trim()) form.requestSubmit();
+});
+
+for (const input of ageYearInputs) {
+  input.addEventListener("change", () => {
+    if (ageCompareInput.checked && nameInput.value.trim()) form.requestSubmit();
+  });
+}
+
+peerCompareInput.addEventListener("change", () => {
+  syncAdvancedChoices();
+  if (nameInput.value.trim()) form.requestSubmit();
+});
+
+for (const input of peerYearInputs) {
+  input.addEventListener("change", () => {
+    syncAdvancedChoices();
+    if (peerCompareInput.checked && nameInput.value.trim()) form.requestSubmit();
+  });
+}
 
 document.querySelector("#clear").addEventListener("click", async () => {
   const button = document.querySelector("#clear");
@@ -111,8 +146,13 @@ form.addEventListener("submit", (event) => {
     params.set("date", dated.value);
     writeDateInputs(dated.value);
   }
+  syncAdvancedChoices();
   const compare = compareMode();
+  const years = compare === "ages" ? checkedAgeYears() : [];
+  const peerYear = compare === "peer" ? checkedPeerYear() : null;
   if (compare) params.set("compare", compare);
+  if (years.length) params.set("years", years.join(","));
+  if (peerYear) params.set("peer", String(peerYear));
   history.replaceState(null, "", `?${params.toString()}`);
   show(nameInput.value, strokeInput.value, distanceInput.value, entered.value, dated.minimum, compare);
 });
@@ -140,14 +180,34 @@ function readQuery() {
   const distance = params.get("distance");
   const time = params.get("time");
   const date = params.get("date");
-  const compare = params.get("compare") === "through" ? "through" : params.get("compare") === "season" ? "season" : "";
+  const compare = params.get("compare") === "through"
+    ? "through"
+    : params.get("compare") === "season"
+      ? "season"
+      : params.get("compare") === "ages"
+        ? "ages"
+        : params.get("compare") === "peer"
+          ? "peer"
+          : "";
+  const requestedYears = new Set(
+    (params.get("years") || "")
+      .split(",")
+      .map((value) => Number(value))
+      .filter((value) => AGE_YEARS.includes(value)),
+  );
+  const requestedPeer = Number(params.get("peer"));
   seasonRankInput.checked = compare === "season";
   seasonThroughInput.checked = compare === "through";
+  ageCompareInput.checked = compare === "ages";
+  peerCompareInput.checked = compare === "peer";
+  for (const input of ageYearInputs) input.checked = requestedYears.has(Number(input.value));
+  for (const input of peerYearInputs) input.checked = Number(input.value) === requestedPeer;
   if (compare) {
     advancedPanel.hidden = false;
     advancedButton.setAttribute("aria-expanded", "true");
   }
-  syncSeasonChoices();
+  if (name) nameInput.value = name;
+  syncAdvancedChoices();
   if (stroke && distancesByStroke[stroke]) strokeInput.value = stroke;
   fillDistances();
   if (distance && [...distanceInput.options].some((option) => option.value === distance)) {
@@ -159,7 +219,6 @@ function readQuery() {
   if (!timeOk) formNote.textContent = "אפשר להזין רק ספרות.";
   else if (!dateOk) formNote.textContent = "התאריך צריך להיות בפורמט DD/MM/YYYY.";
   if (name) {
-    nameInput.value = name;
     const entered = enteredTime();
     const dated = enteredDate();
     if (!timeOk || !entered.ok) {
@@ -170,7 +229,7 @@ function readQuery() {
       show(name, strokeInput.value, distanceInput.value, entered.value, dated.minimum, compare);
     }
   } else if (compare) {
-    setFootnote(null, compare, null);
+    setFootnote(null, compare, null, compare === "ages" ? checkedAgeYears() : [], compare === "peer" ? checkedPeerYear() : null);
   }
 }
 
@@ -190,9 +249,13 @@ function resetForm() {
   syncTimeField();
   seasonRankInput.checked = false;
   seasonThroughInput.checked = false;
+  ageCompareInput.checked = false;
+  for (const input of ageYearInputs) input.checked = false;
+  peerCompareInput.checked = false;
+  for (const input of peerYearInputs) input.checked = false;
   advancedPanel.hidden = true;
   advancedButton.setAttribute("aria-expanded", "false");
-  syncSeasonChoices();
+  syncAdvancedChoices();
   formNote.textContent = "";
   setFootnote(null, "", null);
   result.replaceChildren();
@@ -277,18 +340,109 @@ function bindDigitInputs(inputs) {
 }
 
 function compareMode() {
+  if (peerCompareInput.checked) return "peer";
+  if (ageCompareInput.checked) return "ages";
   if (seasonThroughInput.checked) return "through";
   if (seasonRankInput.checked) return "season";
   return "";
 }
 
-function syncSeasonChoices() {
+function currentSwimmerYear() {
+  const swimmer = byName.get(normalize(nameInput.value.trim()));
+  return swimmer ? swimmer.year : null;
+}
+
+function checkedAgeYears() {
+  return ageYearInputs
+    .filter((input) => input.checked)
+    .map((input) => Number(input.value))
+    .sort((left, right) => left - right);
+}
+
+function activeAgeYears(swimmerYear) {
+  const agesOn = ageCompareInput.checked;
+  ageYearsPanel.hidden = !agesOn;
+  let blocked = false;
+  for (const input of ageYearInputs) {
+    const year = Number(input.value);
+    const younger = Number.isFinite(swimmerYear) && year > swimmerYear;
+    input.disabled = !agesOn || younger;
+    if (younger) input.checked = false;
+    input.closest(".check").classList.toggle("is-disabled", agesOn && younger);
+    if (younger) blocked = true;
+  }
+  ageYearNote.hidden = !agesOn || !blocked;
+  return agesOn ? checkedAgeYears() : [];
+}
+
+function checkedPeerYear() {
+  const chosen = peerYearInputs.find((input) => input.checked);
+  return chosen ? Number(chosen.value) : null;
+}
+
+function activePeerYear(swimmerYear) {
+  const peerOn = peerCompareInput.checked;
+  peerYearsPanel.hidden = !peerOn;
+  const known = Number.isFinite(swimmerYear);
+  let chosen = null;
+  for (const input of peerYearInputs) {
+    const older = !known || Number(input.value) < swimmerYear;
+    if (!older) input.checked = false;
+    if (peerOn && input.checked && !chosen) chosen = input;
+    else if (peerOn && input.checked) input.checked = false;
+  }
+  let blockedYounger = false;
+  for (const input of peerYearInputs) {
+    const older = !known || Number(input.value) < swimmerYear;
+    const held = Boolean(peerOn && chosen && input !== chosen);
+    input.disabled = !peerOn || !older || held;
+    input.closest(".check").classList.toggle("is-disabled", peerOn && (!older || held));
+    if (known && !older) blockedYounger = true;
+  }
+  const noOlder = known && AGE_YEARS.every((year) => year >= swimmerYear);
+  peerYearNote.hidden = !peerOn || (!blockedYounger && !noOlder);
+  peerYearNote.textContent = noOlder
+    ? "אין שנתון מבוגר יותר להשוואה."
+    : "שנתון זהה או צעיר יותר לא ניתן לסימון.";
+  return chosen ? Number(chosen.value) : null;
+}
+
+function syncPeerQuery(peerYear) {
+  const params = new URLSearchParams(location.search);
+  if (params.get("compare") !== "peer") return;
+  const next = peerYear ? String(peerYear) : "";
+  if ((params.get("peer") || "") === next) return;
+  if (next) params.set("peer", next);
+  else params.delete("peer");
+  history.replaceState(null, "", `?${params.toString()}`);
+}
+
+function syncAgeQuery(years) {
+  const params = new URLSearchParams(location.search);
+  if (params.get("compare") !== "ages") return;
+  const next = years.join(",");
+  if ((params.get("years") || "") === next) return;
+  if (next) params.set("years", next);
+  else params.delete("years");
+  history.replaceState(null, "", `?${params.toString()}`);
+}
+
+function syncAdvancedChoices() {
+  const peerOn = peerCompareInput.checked;
+  const agesOn = ageCompareInput.checked;
   const throughOn = seasonThroughInput.checked;
   const seasonOn = seasonRankInput.checked;
-  seasonRankInput.disabled = throughOn;
-  seasonThroughInput.disabled = seasonOn;
-  seasonRankInput.closest(".option").classList.toggle("is-disabled", throughOn);
-  seasonThroughInput.closest(".option").classList.toggle("is-disabled", seasonOn);
+  const year = currentSwimmerYear();
+  seasonRankInput.disabled = throughOn || agesOn || peerOn;
+  seasonThroughInput.disabled = seasonOn || agesOn || peerOn;
+  ageCompareInput.disabled = seasonOn || throughOn || peerOn;
+  peerCompareInput.disabled = seasonOn || throughOn || agesOn;
+  seasonRankInput.closest(".option").classList.toggle("is-disabled", throughOn || agesOn || peerOn);
+  seasonThroughInput.closest(".option").classList.toggle("is-disabled", seasonOn || agesOn || peerOn);
+  ageCompareInput.closest(".option").classList.toggle("is-disabled", seasonOn || throughOn || peerOn);
+  peerCompareInput.closest(".option").classList.toggle("is-disabled", seasonOn || throughOn || agesOn);
+  activeAgeYears(year);
+  activePeerYear(year);
   syncHints();
 }
 
@@ -298,17 +452,44 @@ function syncHints() {
     ? "יוצגו רק שיאים מהתאריך הזה ואילך. המקום מחושב לפי העונה שבה נקבע השיא ובעונות שלפניה. יום דורש חודש ושנה, וחודש דורש שנה."
     : compare === "season"
       ? "יוצגו רק שיאים מהתאריך הזה ואילך. המקום מחושב לפי העונה שבה נקבע השיא. יום דורש חודש ושנה, וחודש דורש שנה."
-      : dateHintDefault;
+      : compare === "ages"
+        ? "יוצגו רק שיאים מהתאריך הזה ואילך, והמקום יחושב מול השיאים הרשומים בשנתונים המסומנים. יום דורש חודש ושנה, וחודש דורש שנה."
+        : compare === "peer"
+          ? "יוצגו רק שיאים מהתאריך הזה ואילך. המקום מחושב מול שיא העונה השמור לילידות השנתון המסומן כשהיו באותו גיל. אם העונה לא שמורה, אין נתונים. יום דורש חודש ושנה, וחודש דורש שנה."
+          : dateHintDefault;
   timeHint.textContent = compare === "through"
     ? "אם מוזן זמן, המקום מחושב לפיו בעונה שבה נקבע השיא ובעונות שלפניה, בשתי הבריכות."
     : compare === "season"
       ? "אם מוזן זמן, המקום מחושב לפיו בעונה שבה נקבע השיא, בשתי הבריכות."
-      : timeHintDefault;
+      : compare === "ages"
+        ? "אם מוזן זמן, המקום מחושב לפיו מול השיאים הרשומים בשנתונים המסומנים, בשתי הבריכות."
+        : compare === "peer"
+          ? "אם מוזן זמן, המקום מחושב לפיו מול שיא העונה השמור לילידות השנתון המסומן כשהיו באותו גיל, בשתי הבריכות. אם העונה לא שמורה, אין נתונים."
+          : timeHintDefault;
   advancedButton.classList.toggle("is-on", Boolean(compare));
 }
 
-function setFootnote(minimum, compare = "", year = null) {
+function setFootnote(minimum, compare = "", year = null, years = [], peerYear = null) {
   const asOf = data.asOf ? `הנתונים נכונים ל־${data.asOf}. ` : "";
+  if (compare === "peer") {
+    const windowText = minimum ? ` מוצגים רק שיאים מהתאריך ${formatCutoff(minimum)} ואילך.` : "";
+    const offset = year && peerYear ? year - peerYear : 0;
+    const rule = peerYear && offset > 0
+      ? `המקום הוא מול שיא העונה השמור לילידות ${peerYear}, ${seasonShiftText(offset)}.`
+      : peerYear
+        ? `המקום הוא מול שיא העונה השמור לילידות ${peerYear}, עונה אחת אחורה לכל שנת הפרש.`
+        : "יש לסמן שנתון מבוגר יותר כדי לחשב את המקום.";
+    footnote.textContent = `${asOf}${rule}${windowText} אם העונה לא שמורה, אין נתונים.`;
+    return;
+  }
+  if (compare === "ages") {
+    const windowText = minimum ? ` מוצגים רק שיאים מהתאריך ${formatCutoff(minimum)} ואילך.` : "";
+    const rule = years.length
+      ? `המקום הוא בין הבנות ילידות ${joinYears(years)} לפי השיא האחרון הרשום באותו משחה.`
+      : "יש לסמן שנתון כדי לחשב את המקום לפי השיא האחרון הרשום.";
+    footnote.textContent = `${asOf}${rule}${windowText} בנות משנתון צעיר יותר לא נכללות. יכולים להיות נתונים חסרים.`;
+    return;
+  }
   if (compare && year && !seasonRankAvailable(year)) {
     footnote.textContent = `${asOf}${seasonUnavailableText(year)}`;
     return;
@@ -430,13 +611,18 @@ function show(rawName, stroke, distance, rawTime = "", minimum = null, compare =
   }
 
   const swimmer = byName.get(normalize(rawName));
-  setFootnote(minimum, compare, swimmer ? swimmer.year : null);
+  const swimmerYear = swimmer ? swimmer.year : null;
+  const years = compare === "ages" ? activeAgeYears(swimmerYear) : [];
+  const peerYear = compare === "peer" ? activePeerYear(swimmerYear) : null;
+  if (compare === "ages") syncAgeQuery(years);
+  if (compare === "peer") syncPeerQuery(peerYear);
+  setFootnote(minimum, compare, swimmerYear, years, peerYear);
   if (!swimmer) {
     renderMissing(rawName);
     return;
   }
   nameInput.value = swimmer.name;
-  render(swimmer, eventNames, manual, stroke !== "הכל" && distance !== "הכל", minimum, compare);
+  render(swimmer, eventNames, manual, stroke !== "הכל" && distance !== "הכל", minimum, compare, years, peerYear);
 }
 
 function splitEvent(eventName) {
@@ -463,7 +649,7 @@ function matchingEvents(stroke, distance) {
   });
 }
 
-function render(swimmer, eventNames, manual, specific, minimum, compare) {
+function render(swimmer, eventNames, manual, specific, minimum, compare, years = [], peerYear = null) {
   const wrap = document.createElement("div");
   const who = document.createElement("div");
   who.className = "who";
@@ -492,7 +678,7 @@ function render(swimmer, eventNames, manual, specific, minimum, compare) {
   const shownEvents = [];
   for (const eventName of eventNames) {
     const cards = [25, 50]
-      .map((pool) => poolCard(swimmer, eventName, pool, manual, specific, minimum, compare))
+      .map((pool) => poolCard(swimmer, eventName, pool, manual, specific, minimum, compare, years, peerYear))
       .filter(Boolean);
     if (!cards.length) continue;
     shownEvents.push({ eventName, cards });
@@ -538,10 +724,12 @@ function eventSection(cards, title) {
   return block;
 }
 
-function poolCard(swimmer, eventName, pool, manual, specific, minimum, compare) {
+function poolCard(swimmer, eventName, pool, manual, specific, minimum, compare, years = [], peerYear = null) {
   const rows = data.tables[`${swimmer.year}|${pool}|${eventName}`] || [];
   const qualifying = datedRows(rows, minimum);
   const hit = qualifying.find((row) => row.id === swimmer.id);
+  if (compare === "peer") return peerPoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, rows, peerYear);
+  if (compare === "ages") return agePoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, rows, years);
   if (compare) return seasonPoolCard(swimmer, eventName, pool, manual, specific, minimum, rows, hit, compare);
 
   const card = document.createElement("article");
@@ -570,6 +758,139 @@ function poolCard(swimmer, eventName, pool, manual, specific, minimum, compare) 
   const rank = minimum ? qualifying.findIndex((row) => row.id === swimmer.id) + 1 : hit.rank;
   const total = minimum ? qualifying.length : rows.length;
   appendResult(card, rank, total, swimmer.year, hit.time, `${hit.date} · ${hit.meet}`);
+  return card;
+}
+
+function peerPoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, rows, peerYear) {
+  const recorded = rows.some((row) => row.id === swimmer.id);
+  const card = document.createElement("article");
+  card.className = "card";
+  const missing = (text) => {
+    card.append(poolHeading(tableUrl(swimmer, eventName, pool), pool));
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = text;
+    card.append(note);
+    return card;
+  };
+
+  if (!hit && !manual) {
+    if (!specific) return null;
+    return missing(minimum && recorded
+      ? "השיא שלה קודם לתאריך הזה."
+      : "אין לה שיא רשום במשחה הזה.");
+  }
+  if (!hit && manual) {
+    card.append(poolHeading("", pool));
+    appendTimeOnly(card, manual.display, "זמן שהוזן");
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = "אין שיא רשום במשחה הזה, אז אין עונה להשוות אליה.";
+    card.append(note);
+    return card;
+  }
+
+  const timeText = manual ? manual.display : hit.time;
+  const whenText = manual ? "זמן שהוזן" : `${hit.date} · ${hit.meet}`;
+  if (!peerYear) {
+    card.append(poolHeading(tableUrl(swimmer, eventName, pool), pool));
+    appendTimeOnly(card, timeText, whenText);
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = "יש לסמן שנתון כדי לחשב את המקום.";
+    card.append(note);
+    return card;
+  }
+
+  const recordSeason = seasonOf(hit.date);
+  const offset = swimmer.year - peerYear;
+  const targetSeason = shiftSeason(recordSeason, -offset);
+  if (!targetSeason) return missing("אין עונה לשיא הזה, אז אי אפשר להשוות לגיל זהה.");
+
+  const field = seasonRows(peerYear, targetSeason, pool, eventName);
+  if (!field.length) {
+    card.append(poolHeading("", pool));
+    appendTimeOnly(card, timeText, whenText);
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = "אין נתונים.";
+    card.append(note);
+    return card;
+  }
+
+  const placed = placeInField(field, swimmer, timeText);
+  const href = tableUrl(
+    swimmer,
+    eventName,
+    pool,
+    targetSeason,
+    timeText,
+    manual ? "" : hit.date,
+    false,
+    [],
+    peerYear,
+  );
+  card.append(poolHeading(href, pool));
+  appendResult(
+    card,
+    placed.rank,
+    placed.total,
+    peerYear,
+    timeText,
+    whenText,
+    targetSeason,
+    false,
+    `עונת ${targetSeason} · ${seasonShiftShort(offset)}`,
+  );
+  return card;
+}
+
+function agePoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, rows, years) {
+  const recorded = rows.some((row) => row.id === swimmer.id);
+  const card = document.createElement("article");
+  card.className = "card";
+
+  if (!hit && !manual) {
+    if (!specific) return null;
+    card.append(poolHeading(tableUrl(swimmer, eventName, pool), pool));
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = minimum && recorded
+      ? "השיא שלה קודם לתאריך הזה."
+      : "אין לה שיא רשום במשחה הזה.";
+    card.append(note);
+    return card;
+  }
+
+  const timeText = manual ? manual.display : hit.time;
+  const whenText = manual ? "זמן שהוזן" : `${hit.date} · ${hit.meet}`;
+  if (!years.length) {
+    card.append(poolHeading(tableUrl(swimmer, eventName, pool), pool));
+    appendTimeOnly(card, timeText, whenText);
+    const note = document.createElement("p");
+    note.className = "meta";
+    note.textContent = "יש לסמן שנתון כדי לחשב את המקום.";
+    card.append(note);
+    return card;
+  }
+
+  const field = [];
+  for (const year of years) {
+    for (const row of datedRows(data.tables[`${year}|${pool}|${eventName}`] || [], minimum)) field.push(row);
+  }
+  const placed = placeInField(field, swimmer, timeText);
+  const href = tableUrl(
+    swimmer,
+    eventName,
+    pool,
+    "",
+    timeText,
+    manual ? "" : hit.date,
+    false,
+    years,
+  );
+  card.append(poolHeading(href, pool));
+  appendResult(card, placed.rank, placed.total, joinYears(years), timeText, whenText);
   return card;
 }
 
@@ -651,7 +972,7 @@ function appendTimeOnly(card, timeText, whenText) {
   card.append(time, when);
 }
 
-function appendResult(card, rank, total, year, timeText, whenText, season = "", through = false) {
+function appendResult(card, rank, total, year, timeText, whenText, season = "", through = false, seasonLabel = "") {
   const place = document.createElement("p");
   place.className = "place";
   place.append(`${rank} מתוך ${total} `);
@@ -659,10 +980,10 @@ function appendResult(card, rank, total, year, timeText, whenText, season = "", 
   cohort.className = "cohort";
   cohort.textContent = `ילידות ${year}`;
   place.append(cohort);
-  if (season) {
+  if (season || seasonLabel) {
     const seasonLine = document.createElement("span");
     seasonLine.className = "season-label";
-    seasonLine.textContent = through ? `עד עונת ${season}` : `עונת ${season}`;
+    seasonLine.textContent = seasonLabel || (through ? `עד עונת ${season}` : `עונת ${season}`);
     place.append(seasonLine);
   }
   const time = document.createElement("p");
@@ -698,11 +1019,7 @@ function toMilliseconds(value) {
 }
 
 function renderMissing(rawName) {
-  const query = normalize(rawName);
-  const suggestions = data.swimmers
-    .filter((swimmer) => normalize(swimmer.name).includes(query) && query.length > 1)
-    .slice(0, 8);
-
+  const suggestions = suggestSwimmers(rawName);
   const box = document.createElement("div");
   box.className = "empty";
   const message = document.createElement("p");
@@ -710,8 +1027,14 @@ function renderMissing(rawName) {
   box.append(message);
 
   if (suggestions.length) {
+    const prompt = document.createElement("p");
+    prompt.id = "did-you-mean";
+    prompt.className = "did-you-mean";
+    prompt.textContent = "האם התכוונת:";
     const list = document.createElement("div");
     list.className = "suggestions";
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-labelledby", "did-you-mean");
     for (const swimmer of suggestions) {
       const button = document.createElement("button");
       button.type = "button";
@@ -722,9 +1045,88 @@ function renderMissing(rawName) {
       });
       list.append(button);
     }
-    box.append(list);
+    box.append(prompt, list);
   }
   result.replaceChildren(box);
+}
+
+function suggestSwimmers(rawName) {
+  const query = foldName(rawName);
+  if (query.length < 2) return [];
+  const ranked = data.swimmers
+    .map((swimmer) => ({ swimmer, score: scoreSwimmerName(query, swimmer.name) }))
+    .filter((row) => row.score >= 700)
+    .sort((left, right) => right.score - left.score || left.swimmer.name.localeCompare(right.swimmer.name, "he"));
+  const close = ranked.filter((row) => row.score >= 780);
+  return (close.length ? close : ranked).slice(0, close.length ? 24 : 8).map((row) => row.swimmer);
+}
+
+function scoreSwimmerName(query, rawName) {
+  const name = foldName(rawName);
+  if (query === name) return 1000;
+  const queryWords = query.split(" ").filter(Boolean);
+  const nameWords = name.split(" ").filter(Boolean);
+  const distance = levenshtein(query, name);
+  let score = 0;
+  if (query.length >= 4 && distance === 1) score = 900;
+  else if (query.length >= 6 && distance === 2) score = 840;
+  else if (query.length >= 10 && distance === 3 && distance / Math.max(query.length, name.length) <= 0.25) score = 760;
+
+  if (queryWords.length === 1) {
+    const word = queryWords[0];
+    if (nameWords.includes(word)) score = Math.max(score, 860);
+    else if (word.length >= 3 && nameWords.some((part) => part.startsWith(word))) score = Math.max(score, 800);
+  }
+  if (query.length >= 4 && name.includes(query)) score = Math.max(score, 720);
+
+  if (queryWords.length && queryWords.every((word) => word.length >= 2)) {
+    let wordScore = 780;
+    let matched = true;
+    for (const word of queryWords) {
+      let best = Infinity;
+      for (const part of nameWords) {
+        if (part === word) {
+          best = 0;
+          break;
+        }
+        if (word.length >= 3 && part.startsWith(word)) best = Math.min(best, 0.4);
+        else if (word.length >= 3) best = Math.min(best, levenshtein(word, part));
+      }
+      const limit = word.length >= 6 ? 2 : word.length >= 3 ? 1 : 0;
+      if (best > limit) {
+        matched = false;
+        break;
+      }
+      wordScore -= best * 40;
+    }
+    if (matched) score = Math.max(score, wordScore);
+  }
+  return score;
+}
+
+function foldName(value) {
+  return normalize(value)
+    .replace(/ך/g, "כ")
+    .replace(/ם/g, "מ")
+    .replace(/ן/g, "נ")
+    .replace(/ף/g, "פ")
+    .replace(/ץ/g, "צ");
+}
+
+function levenshtein(left, right) {
+  if (left === right) return 0;
+  if (!left.length) return right.length;
+  if (!right.length) return left.length;
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= right.length; j += 1) {
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      next[j] = Math.min(next[j - 1] + 1, previous[j] + 1, previous[j - 1] + cost);
+    }
+    previous = next;
+  }
+  return previous[right.length];
 }
 
 function logligUrl(swimmer) {
@@ -732,13 +1134,15 @@ function logligUrl(swimmer) {
   return `https://loglig.com:2053/Players/Details/${swimmer.id}`;
 }
 
-function tableUrl(swimmer, eventName, pool, season = "", timeText = "", recordDate = "", through = false) {
+function tableUrl(swimmer, eventName, pool, season = "", timeText = "", recordDate = "", through = false, years = [], peerYear = null) {
   const params = new URLSearchParams({
     year: String(swimmer.year),
     pool: String(pool),
     event: eventName,
   });
   if (/^\d+$/.test(swimmer.id || "")) params.set("id", swimmer.id);
+  if (years.length) params.set("years", years.join(","));
+  if (peerYear) params.set("peer", String(peerYear));
   if (/^\d{4}-\d{4}$/.test(season)) params.set("season", season);
   if (through) params.set("through", "1");
   if (/^\d+:\d{2}\.\d{2,3}$/.test(timeText)) params.set("time", timeText);
@@ -762,6 +1166,25 @@ function seasonOf(value) {
 function seasonStart(label) {
   const match = /^(\d{4})-\d{4}$/.exec(String(label || ""));
   return match ? Number(match[1]) : NaN;
+}
+
+function shiftSeason(label, delta) {
+  const start = seasonStart(label);
+  if (!Number.isFinite(start)) return "";
+  const next = start + delta;
+  return `${next}-${next + 1}`;
+}
+
+function seasonShiftText(offset) {
+  if (offset === 1) return "עונה אחת לפני העונה שבה נקבע השיא";
+  if (offset === 2) return "שתי עונות לפני העונה שבה נקבע השיא";
+  return `${offset} עונות לפני העונה שבה נקבע השיא`;
+}
+
+function seasonShiftShort(offset) {
+  if (offset === 1) return "עונה אחת לפני";
+  if (offset === 2) return "שתי עונות לפני";
+  return `${offset} עונות לפני`;
 }
 
 function seasonRows(year, season, pool, eventName) {
