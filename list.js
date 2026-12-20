@@ -21,10 +21,43 @@ if (from.startsWith("?") && !from.includes("://") && !from.includes("\\")) {
 const knownEvent = data.events.includes(eventName);
 const knownPool = pool === "25" || pool === "50";
 const knownYear = /^\d{4}$/.test(year);
+const ageYears = [...new Set((params.get("years") || "").split(","))]
+  .map((value) => Number(value.trim()))
+  .filter((value) => value === 2013 || value === 2014 || value === 2015)
+  .sort((left, right) => left - right);
+const subject = (data.swimmers || []).find((item) => item.id === swimmerId);
+const allowedAgeYears = subject ? ageYears.filter((value) => value <= subject.year) : ageYears;
+const peerYear = [2013, 2014, 2015].includes(Number(params.get("peer"))) ? Number(params.get("peer")) : 0;
 
 if (!knownEvent || !knownPool || !knownYear) {
   title.textContent = "המשחה לא נמצא";
   lede.textContent = "אין טבלת שיאים לבקשה הזו.";
+} else if (params.has("years")) {
+  const rows = allowedAgeYears.length
+    ? ageRows(allowedAgeYears, pool, eventName, swimmerId, rankedTime, recordDate)
+    : [];
+  const label = joinYears(allowedAgeYears);
+  document.title = `${eventName} · בריכת ${pool} מטר · ילידות ${label}`;
+  title.textContent = eventName;
+  lede.textContent = rows.length
+    ? `בריכת ${pool} מטר · ילידות ${label}. ${rows.length} בנות עם שיא רשום, מהמהירה לאיטית.`
+    : allowedAgeYears.length
+      ? `בריכת ${pool} מטר · ילידות ${label}. אין שיא רשום.`
+      : "אין שנתון מבוגר יותר להשוואה.";
+  if (rows.length) renderTable(rows, swimmerId, false, true);
+} else if (peerYear && season) {
+  const allowed = !subject || peerYear < subject.year;
+  const rows = allowed
+    ? peerRows(peerYear, season, pool, eventName, swimmerId, rankedTime, recordDate)
+    : [];
+  document.title = `${eventName} · בריכת ${pool} מטר · ילידות ${peerYear} · עונת ${season}`;
+  title.textContent = eventName;
+  lede.textContent = rows.length
+    ? `בריכת ${pool} מטר · ילידות ${peerYear} · עונת ${season}. ${rows.length} בנות עם שיא עונה שמור, מהמהירה לאיטית.`
+    : allowed
+      ? "אין נתונים."
+      : "שנתון זהה או צעיר יותר לא נכלל בהשוואה.";
+  if (rows.length) renderTable(rows, swimmerId, false, true);
 } else if (season) {
   const rows = seasonRows(year, season, pool, eventName, swimmerId, rankedTime, recordDate, through);
   const seasonText = through ? `עד עונת ${season}, כולל העונות שלפניה` : `עונת ${season}`;
@@ -127,7 +160,88 @@ function seasonRows(year, season, pool, eventName, swimmerId, rankedTime, record
   return rows;
 }
 
-function renderTable(rows, currentId, seasonMode) {
+function ageRows(years, pool, eventName, swimmerId, rankedTime, recordDate) {
+  const rows = [];
+  for (const year of years) {
+    for (const row of data.tables[`${year}|${pool}|${eventName}`] || []) {
+      rows.push({ ...row, year: String(year) });
+    }
+  }
+  if (swimmerId && rankedTime) {
+    let existing = rows.find((row) => row.id === swimmerId);
+    if (!existing) {
+      const swimmer = (data.swimmers || []).find((item) => item.id === swimmerId);
+      const own = swimmer
+        ? (data.tables[`${swimmer.year}|${pool}|${eventName}`] || []).find((row) => row.id === swimmerId)
+        : null;
+      const sameTime = own && toMilliseconds(own.time) === toMilliseconds(rankedTime);
+      rows.push({
+        id: swimmerId,
+        name: own ? own.name : swimmer ? swimmer.name : "",
+        club: own ? own.club : swimmer ? swimmer.club : "",
+        time: rankedTime,
+        date: sameTime ? own.date : recordDate || "",
+        meet: sameTime ? own.meet : "",
+        year: swimmer ? String(swimmer.year) : "",
+      });
+    } else if (toMilliseconds(existing.time) !== toMilliseconds(rankedTime)) {
+      existing.time = rankedTime;
+      existing.date = recordDate || "";
+      existing.meet = "";
+    }
+  }
+  rows.sort(compareSwimRows);
+  rows.forEach((row, index) => {
+    row.rank = index + 1;
+  });
+  return rows;
+}
+
+function peerRows(peerYear, season, pool, eventName, swimmerId, rankedTime, recordDate) {
+  const source = (data.seasons || {})[`${peerYear}|${season}|${pool}|${eventName}`] || [];
+  if (!source.length) return [];
+  const rows = source.map((row) => ({
+    ...row,
+    meet: row.meet || "",
+    year: String(peerYear),
+  }));
+  if (swimmerId && rankedTime) {
+    let existing = rows.find((row) => row.id === swimmerId);
+    if (!existing) {
+      const swimmer = (data.swimmers || []).find((item) => item.id === swimmerId);
+      const own = swimmer
+        ? (data.tables[`${swimmer.year}|${pool}|${eventName}`] || []).find((row) => row.id === swimmerId)
+        : null;
+      const sameTime = own && toMilliseconds(own.time) === toMilliseconds(rankedTime);
+      rows.push({
+        id: swimmerId,
+        name: own ? own.name : swimmer ? swimmer.name : "",
+        club: own ? own.club : swimmer ? swimmer.club : "",
+        time: rankedTime,
+        date: sameTime ? own.date : recordDate || "",
+        meet: sameTime ? own.meet : "",
+        year: swimmer ? String(swimmer.year) : "",
+      });
+    } else if (toMilliseconds(existing.time) !== toMilliseconds(rankedTime)) {
+      existing.time = rankedTime;
+      existing.date = recordDate || "";
+      existing.meet = "";
+    }
+  }
+  rows.sort(compareSwimRows);
+  rows.forEach((row, index) => {
+    row.rank = index + 1;
+  });
+  return rows;
+}
+
+function joinYears(years) {
+  const labels = years.map(String);
+  if (labels.length <= 1) return labels[0] || "";
+  return `${labels.slice(0, -1).join(", ")} ו־${labels[labels.length - 1]}`;
+}
+
+function renderTable(rows, currentId, seasonMode, showYear = false) {
   const sheet = document.createElement("div");
   sheet.className = "sheet";
   const table = document.createElement("table");
@@ -136,12 +250,14 @@ function renderTable(rows, currentId, seasonMode) {
   const headRow = document.createElement("tr");
   const labels = seasonMode
     ? ["#", "שם", "אגודה", "תוצאה", "תאריך"]
-    : ["#", "שם", "אגודה", "שיא", "תאריך", "תחרות"];
+    : showYear
+      ? ["#", "שם", "שנתון", "אגודה", "שיא", "תאריך", "תחרות"]
+      : ["#", "שם", "אגודה", "שיא", "תאריך", "תחרות"];
   for (const label of labels) {
     const cell = document.createElement("th");
     cell.scope = "col";
     cell.textContent = label;
-    if (label === "#" || label === "שיא" || label === "תוצאה" || label === "תאריך") cell.className = "num";
+    if (label === "#" || label === "שיא" || label === "תוצאה" || label === "תאריך" || label === "שנתון") cell.className = "num";
     headRow.append(cell);
   }
   head.append(headRow);
@@ -150,14 +266,11 @@ function renderTable(rows, currentId, seasonMode) {
   for (const row of rows) {
     const tr = document.createElement("tr");
     if (currentId && row.id === currentId) tr.className = "is-current";
-    tr.append(
-      cell(String(row.rank), "num"),
-      nameCell(row),
-      cell(row.club),
-      cell(row.time, "num"),
-      cell(row.date, "num"),
-    );
-    if (!seasonMode) tr.append(cell(row.meet));
+    const cells = [cell(String(row.rank), "num"), nameCell(row)];
+    if (showYear) cells.push(cell(String(row.year || ""), "num"));
+    cells.push(cell(row.club), cell(row.time, "num"), cell(row.date, "num"));
+    if (!seasonMode) cells.push(cell(row.meet));
+    tr.append(...cells);
     body.append(tr);
   }
   table.append(head, body);

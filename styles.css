@@ -305,6 +305,28 @@ button.secondary:hover { background: var(--foam-2); }
 
 .advanced .hint { margin: 0; }
 
+.age-years {
+  display: grid;
+  gap: 6px;
+}
+
+.age-years[hidden] { display: none; }
+
+.age-years fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.check.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .check {
   display: flex;
   align-items: flex-start;
@@ -483,17 +505,31 @@ main.wide { width: min(1100px, calc(100% - 32px)); }
   color: var(--muted);
 }
 
+.empty p { margin: 0; }
+
+.did-you-mean {
+  margin-top: 14px;
+  color: var(--ink);
+  font-weight: 650;
+}
+
 .suggestions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .suggestions button {
   background: var(--foam);
   color: var(--deep);
   padding: 8px 12px;
+}
+
+.suggestions button:hover,
+.suggestions button:focus-visible {
+  background: var(--foam-2);
+  outline: 3px solid var(--focus);
 }
 
 .footnote { margin-top: 18px; font-size: 0.92rem; }

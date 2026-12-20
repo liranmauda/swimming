@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>שיא ומיקום — ארנה 2026</title>
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=15">
   <script>
     document.documentElement.setAttribute("data-theme", "dark");
     try {
@@ -94,6 +94,38 @@
               </label>
               <p id="season-through-hint" class="hint">המקום מחושב מול בנות אותו שנתון בעונה שבה נקבע השיא ובעונות שלפניה, בלי עונות שאחרי.</p>
             </div>
+            <div class="option">
+              <label class="check">
+                <input id="age-compare" type="checkbox" aria-describedby="age-compare-hint" aria-controls="age-years">
+                השוואה מול בנות מגילאים גדולים יותר, בלי גילאים קטנים יותר
+              </label>
+              <p id="age-compare-hint" class="hint">המקום מחושב מול כל הבנות בשנתונים המסומנים, לפי השיא האחרון הרשום.</p>
+              <div id="age-years" class="age-years" hidden>
+                <fieldset>
+                  <legend class="visually-hidden">שנתונים להשוואה</legend>
+                  <label class="check"><input type="checkbox" value="2015"> 2015</label>
+                  <label class="check"><input type="checkbox" value="2014"> 2014</label>
+                  <label class="check"><input type="checkbox" value="2013"> 2013</label>
+                </fieldset>
+                <p id="age-year-note" class="hint" hidden>שנתון צעיר יותר לא ניתן לסימון.</p>
+              </div>
+            </div>
+            <div class="option">
+              <label class="check">
+                <input id="peer-compare" type="checkbox" aria-describedby="peer-compare-hint" aria-controls="peer-years">
+                השוואה רגילה מול ילידות שנה אחרת, באותו גיל
+              </label>
+              <p id="peer-compare-hint" class="hint">מסמנים שנתון מבוגר אחד, ושאר השנים לא ניתנות לסימון. השיא נבחן מול שיא העונה השמור לבנות האלה באותו גיל. אם העונה לא שמורה, אין נתונים.</p>
+              <div id="peer-years" class="age-years" hidden>
+                <fieldset>
+                  <legend class="visually-hidden">שנתון להשוואה באותו גיל</legend>
+                  <label class="check"><input type="checkbox" value="2015"> 2015</label>
+                  <label class="check"><input type="checkbox" value="2014"> 2014</label>
+                  <label class="check"><input type="checkbox" value="2013"> 2013</label>
+                </fieldset>
+                <p id="peer-year-note" class="hint" hidden>שנתון זהה או צעיר יותר לא ניתן לסימון.</p>
+              </div>
+            </div>
           </fieldset>
         </div>
       </div>
@@ -109,6 +141,6 @@
   </main>
   <script src="data.js?v=12"></script>
   <script src="theme.js?v=2"></script>
-  <script src="app.js?v=25"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>
