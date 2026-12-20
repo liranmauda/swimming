@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Copy one swimmer's season results with the fewest Loglig requests.
 
-A season already stored is not requested again unless it is the current season.
-The current season is one request. Only swims on or after the latest stored
-date are written. On disk, the season, event, and pool are keys. Each swim is
-a date and a time. Relays stay as events whose name contains שליחים.
+A season already stored with competition names is not requested again unless it
+is the current season. A stored season whose swims have no competition name is
+requested once and replaced. The current season is one request. Only swims on
+or after the latest stored date are written, unless that season still has no
+competition names. On disk, the season, event, and pool are keys. Each swim is
+a date, a time, and a competition name. A result that is not a time is omitted.
+Relays stay as events whose name contains שליחים. The earliest season requested
+is the one in which she is 10: the season's last year minus her birth year.
 """
 
 import importlib.util
@@ -14,7 +18,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urljoin
 
-FIRST_SEASON = {"2014": "2023-2024", "2015": "2024-2025"}
+SEASON_BIRTH_YEARS = ("2014", "2015")
 
 
 def repo_root():
@@ -37,7 +41,7 @@ def roster_birth_year(player_id):
 
 def store_path(birth_year):
     year = str(birth_year)
-    if year in FIRST_SEASON:
+    if year in SEASON_BIRTH_YEARS:
         return ROOT / f"season-results-{year}.json"
     raise SystemExit(f"no season file for birth year {birth_year}")
 
@@ -49,11 +53,33 @@ records = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(records)
 
 
-def season_start(label):
-    match = re.search(r"(\d{4})", label or "")
-    if not match:
+def season_years(label):
+    years = [int(part) for part in re.findall(r"(\d{4})", label or "")]
+    if not years:
         raise SystemExit(f"unrecognized season label: {label}")
-    return int(match.group(1))
+    return years
+
+
+def season_start(label):
+    return season_years(label)[0]
+
+
+def season_end(label):
+    return season_years(label)[-1]
+
+
+def first_season_label(birth_year):
+    """Season in which she is 10: its last year minus her birth year is 10."""
+    end = int(birth_year) + 10
+    return f"{end - 1}-{end}"
+
+
+def old_enough(label, birth_year):
+    return season_end(label) - int(birth_year) >= 10
+
+
+def first_season_by_birth_year():
+    return {year: first_season_label(year) for year in SEASON_BIRTH_YEARS}
 
 
 def date_key(value):
@@ -64,16 +90,40 @@ def date_key(value):
     return (year, month, day)
 
 
-def swim(result_date, event, pool, time):
+def cell_text(raw):
+    text = records.clean(raw)
+    if text.startswith("טוען"):
+        return ""
+    return text
+
+
+def column(header, *names):
+    for name in names:
+        if name in header:
+            return header.index(name)
+    return None
+
+
+def is_time(value):
+    parsed = records.fmt_time(value)
+    return bool(parsed) and parsed != "0:00.00"
+
+
+def swim(result_date, event, pool, time, competition):
     return {
         "date": result_date,
         "event": event,
         "pool": str(pool),
         "time": time,
+        "competition": competition,
     }
 
 
 def identity(row):
+    return (row["date"], row["event"], row["pool"], row["time"], row.get("competition") or "")
+
+
+def clock_identity(row):
     return (row["date"], row["event"], row["pool"], row["time"])
 
 
@@ -96,39 +146,87 @@ def parse_seasons(html):
     return seasons, selected
 
 
-def parse_result_rows(html):
+def result_table(html):
     start = html.find('id="results"')
     if start < 0:
-        return []
+        return None
     end = html.find("<footer", start)
     block = html[start:end if end > 0 else None]
-    block = re.sub(r"<script[\s\S]*?</script>", " ", block, flags=re.I)
+    return re.sub(r"<script[\s\S]*?</script>", " ", block, flags=re.I)
+
+
+def header_columns(header):
+    indexes = {
+        "date": column(header, "תאריך"),
+        "event": column(header, "משחה", "מקצוע"),
+        "pool": column(header, "אורך הבריכה", "בריכה"),
+        "time": column(header, "תוצאה"),
+        "competition": column(header, "שם תחרות", "תחרות"),
+    }
+    missing = [name for name, index in indexes.items() if index is None]
+    if missing:
+        found = " | ".join(cell for cell in header if cell)
+        raise SystemExit(f"results table is missing {', '.join(missing)}: {found}")
+    return indexes
+
+
+def parse_result_rows(html):
+    block = result_table(html)
+    if block is None:
+        return []
+    header = None
+    indexes = None
     rows = []
     for row in re.findall(r"<tr[\s\S]*?</tr>", block, re.I):
-        cells = [records.clean(cell) for cell in re.findall(r"<t[dh][^>]*>([\s\S]*?)</t[dh]>", row, re.I)]
-        cells = [cell for cell in cells if cell and not cell.startswith("טוען")]
-        if len(cells) < 10 or cells[0] == "תאריך":
+        cells = [cell_text(cell) for cell in re.findall(r"<t[dh][^>]*>([\s\S]*?)</t[dh]>", row, re.I)]
+        if not any(cells):
             continue
-        raw_time = cells[9]
+        if cells[0] == "תאריך":
+            header = cells
+            indexes = header_columns(header)
+            continue
+        if indexes is None:
+            continue
+        if len(cells) < len(header):
+            cells.extend([""] * (len(header) - len(cells)))
+        raw_time = cells[indexes["time"]]
+        if not is_time(raw_time):
+            continue
+        event = cells[indexes["event"]]
+        pool = cells[indexes["pool"]]
+        if not event or not pool:
+            continue
         rows.append(
             swim(
-                records.fmt_date(cells[0]),
-                cells[2],
-                cells[4],
-                records.fmt_time(raw_time) or raw_time,
+                records.fmt_date(cells[indexes["date"]]),
+                event,
+                pool,
+                records.fmt_time(raw_time),
+                cells[indexes["competition"]],
             )
         )
     return sort_results(rows)
 
 
 def sort_results(rows):
-    return sorted(rows, key=lambda row: (date_key(row["date"]), row["event"], row["pool"], row["time"]))
+    return sorted(
+        rows,
+        key=lambda row: (
+            date_key(row["date"]),
+            row["event"],
+            row["pool"],
+            row["time"],
+            row.get("competition") or "",
+        ),
+    )
 
 
 def pack_results(rows):
     buckets = {}
     for row in rows:
-        buckets.setdefault(row["event"], {}).setdefault(str(row["pool"]), []).append([row["date"], row["time"]])
+        buckets.setdefault(row["event"], {}).setdefault(str(row["pool"]), []).append(
+            [row["date"], row["time"], row.get("competition") or ""]
+        )
 
     def earliest(event):
         moments = [date_key(pair[0]) for pairs in buckets[event].values() for pair in pairs]
@@ -139,7 +237,7 @@ def pack_results(rows):
         pools = {}
         for pool in sorted(buckets[event], key=lambda value: int(value) if value.isdigit() else value):
             pairs = buckets[event][pool]
-            pairs.sort(key=lambda pair: (date_key(pair[0]), pair[1]))
+            pairs.sort(key=lambda pair: (date_key(pair[0]), pair[1], pair[2] if len(pair) > 2 else ""))
             pools[pool] = pairs
         packed[event] = pools
     return packed
@@ -152,7 +250,18 @@ def unpack_results(payload):
         rows = []
         for row in payload["results"]:
             if isinstance(row, dict) and row.get("event"):
-                rows.append(swim(row.get("date") or "", row["event"], row.get("pool") or "", row.get("time") or ""))
+                time = row.get("time") or ""
+                if not is_time(time):
+                    continue
+                rows.append(
+                    swim(
+                        row.get("date") or "",
+                        row["event"],
+                        row.get("pool") or "",
+                        records.fmt_time(time),
+                        row.get("competition") or "",
+                    )
+                )
         return sort_results(rows)
     rows = []
     for event, pools in payload.items():
@@ -162,8 +271,16 @@ def unpack_results(payload):
             if not isinstance(pairs, list):
                 continue
             for pair in pairs:
-                if isinstance(pair, list) and len(pair) >= 2:
-                    rows.append(swim(pair[0], event, pool, pair[1]))
+                if isinstance(pair, list) and len(pair) >= 2 and is_time(pair[1]):
+                    rows.append(
+                        swim(
+                            pair[0],
+                            event,
+                            pool,
+                            records.fmt_time(pair[1]),
+                            pair[2] if len(pair) > 2 else "",
+                        )
+                    )
     return sort_results(rows)
 
 
@@ -202,10 +319,10 @@ def fetch_page(url, expected_season, so_far):
 
 def load_store(path):
     if not path.exists():
-        return {"first_season_by_birth_year": dict(FIRST_SEASON), "swimmers": {}}
+        return {"first_season_by_birth_year": first_season_by_birth_year(), "swimmers": {}}
     store = json.loads(path.read_text(encoding="utf-8"))
     store.setdefault("first_season_by_birth_year", {})
-    store["first_season_by_birth_year"].update(FIRST_SEASON)
+    store["first_season_by_birth_year"].update(first_season_by_birth_year())
     store.setdefault("swimmers", {})
     for swimmer in store["swimmers"].values():
         seasons = swimmer.get("seasons") or {}
@@ -220,7 +337,7 @@ def load_store(path):
 
 def dump_store(store):
     disk = {
-        "first_season_by_birth_year": store.get("first_season_by_birth_year") or dict(FIRST_SEASON),
+        "first_season_by_birth_year": store.get("first_season_by_birth_year") or first_season_by_birth_year(),
         "swimmers": {},
     }
     for player_id, swimmer in store.get("swimmers", {}).items():
@@ -232,8 +349,8 @@ def dump_store(store):
         disk["swimmers"][player_id] = saved
     text = json.dumps(disk, ensure_ascii=False, indent=2)
     text = re.sub(
-        r'\[\s+"((?:\\.|[^"\\])*)"\s*,\s+"((?:\\.|[^"\\])*)"\s*\]',
-        r'["\1", "\2"]',
+        r'\[\s+"((?:\\.|[^"\\])*)"\s*,\s+"((?:\\.|[^"\\])*)"\s*,\s+"((?:\\.|[^"\\])*)"\s*\]',
+        r'["\1", "\2", "\3"]',
         text,
     )
     return text + "\n"
@@ -243,11 +360,17 @@ def save_store(store, path):
     path.write_text(dump_store(store), encoding="utf-8")
 
 
+def has_competition(rows):
+    return any(row.get("competition") for row in rows)
+
+
 def copied_closed(stored, season, current_id):
     payload = stored.get(season["label"])
     if not payload or not payload.get("results"):
         return False
-    return payload.get("season_id") != current_id
+    if payload.get("season_id") == current_id:
+        return False
+    return has_competition(payload["results"])
 
 
 def merge_current(existing, fresh):
@@ -295,7 +418,7 @@ def main():
         raise SystemExit(3)
 
     birth_year = roster_birth_year(player_id)
-    if birth_year not in FIRST_SEASON:
+    if birth_year not in SEASON_BIRTH_YEARS:
         print(
             json.dumps(
                 {
@@ -339,10 +462,8 @@ def main():
             f"roster birth year {birth_year} does not match the page year {page_year}",
             requests_made,
         )
-    if birth_year not in FIRST_SEASON:
-        records.fail(f"no first season configured for birth year {birth_year}", requests_made)
-    first = FIRST_SEASON[birth_year]
-    allowed = [season for season in seasons if season_start(season["label"]) >= season_start(first)]
+    first = first_season_label(birth_year)
+    allowed = [season for season in seasons if old_enough(season["label"], birth_year)]
     if not allowed:
         records.fail(f"no seasons from {first} onward", requests_made)
 
@@ -354,7 +475,7 @@ def main():
         other = season_by_id(seasons, selected)
         if (
             other
-            and season_start(other["label"]) >= season_start(first)
+            and old_enough(other["label"], birth_year)
             and not copied_closed(stored, other, current["id"])
         ):
             pages[other["id"]] = html
@@ -379,10 +500,15 @@ def main():
         records.fail("current season page had no results; stored results kept", requests_made)
     added = 0
     from_date = None
+    refreshed = []
     if fresh:
-        merged, from_date = merge_current(existing, fresh)
-        old_ids = {identity(row) for row in existing}
-        added = sum(1 for row in merged if identity(row) not in old_ids)
+        if existing and not has_competition(existing):
+            merged = fresh
+            refreshed.append(current["label"])
+        else:
+            merged, from_date = merge_current(existing, fresh)
+        old_clocks = {clock_identity(row) for row in existing}
+        added = sum(1 for row in merged if clock_identity(row) not in old_clocks)
         collected[current["label"]] = {"season_id": current["id"], "results": merged}
         have_current = True
     else:
@@ -409,6 +535,9 @@ def main():
             rows = parse_result_rows(page_html)
             if not rows:
                 break
+            previous = list((stored.get(season["label"]) or {}).get("results") or [])
+            if previous and not has_competition(previous):
+                refreshed.append(season["label"])
             collected[season["label"]] = {"season_id": season["id"], "results": rows}
 
     collected = {label: collected[label] for label in sorted(collected, key=season_start)}
@@ -431,6 +560,7 @@ def main():
         "current_season": current["label"],
         "from_date": from_date,
         "added": added,
+        "refreshed_seasons": refreshed,
         "skipped_seasons": skipped,
         "seasons": {label: len(payload["results"]) for label, payload in collected.items()},
         "file": str(out_path.relative_to(ROOT)),
