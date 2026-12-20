@@ -23,7 +23,9 @@ For the current season, update only from the latest date we have.
 
 The season is the key in the file, not a field on each swim.
 
-A swim does not contain `season`, `event`, `pool`, `relay`, `meet`, `category`, `heat`, `lane`, `heat_place`, `place`, or `points`.
+A swim is a date, a time, and a competition name. It does not contain `season`, `event`, `pool`, `relay`, `meet`, `category`, `heat`, `lane`, `heat_place`, `place`, or `points`.
+
+A result that is not a time is not stored. `NM`, `NS`, `DQ`, `DNF`, and `DNS` are not times.
 
 ## Fetch
 
@@ -37,28 +39,28 @@ The script reads `[name](https://loglig.com:2053/Players/Details/ID)` from `girl
 
 Call the script once. If it exits non-zero, stop and report its error. Do not invent another request.
 
-Swimmers born 2015 start at 2024-2025. Swimmers born 2014 start at 2023-2024. The script does not request an earlier season. It walks backward from the current season and stops when a season page has no results.
+The earliest season requested is the one in which she is 10. Her age in a season is that season's last year minus her birth year. A girl born in 2015 is 10 in 2024-2025, because 2025 − 2015 = 10. A girl born in 2014 is 10 in 2023-2024, because 2024 − 2014 = 10. The script does not request a season where that age is under 10. It walks backward from the current season and stops when a season page has no results.
 
-A season already in her birth-year file whose `season_id` is not the current season is not requested. The current season is the newest id in the season list. That page is still one request: Loglig does not filter by date. Rows dated before the latest stored date are left as stored. Rows on that date are replaced from the page when the page still has that date, and later dates are added.
+A season already in her birth-year file whose swims include a competition name, and whose `season_id` is not the current season, is not requested. A stored season whose swims have no competition name is requested once and replaced from the page. The current season is the newest id in the season list. That page is still one request: Loglig does not filter by date. Rows dated before the latest stored date are left as stored. Rows on that date are replaced from the page when the page still has that date, and later dates are added. When the stored current season has no competition name, the page replaces that season.
 
-The first copy of a swimmer requests every season from the current one back to her first season, until an empty season. A later copy of דניאל מעודה requests only the current season. 2024-2025 stays as copied. 2025-2026 stays as copied too, while it is not the current season.
+The first copy of a swimmer requests every season from the current one back to the season in which she is 10, until an empty season. A later copy of דניאל מעודה requests only the current season. 2024-2025 stays as copied. 2025-2026 stays as copied too, while it is not the current season.
 
 ## File
 
-Girls born in 2015 are stored in `season-results-2015.json`. Girls born in 2014 are stored in `season-results-2014.json`. The roster file `girls-{year}.md` chooses the file before any request. Each file is keyed by player id, then by season label, then by event, then by pool. Each swim is a date and a time. Relays stay in the file as events whose name contains שליחים. There is no `relay` field.
+Girls born in 2015 are stored in `season-results-2015.json`. Girls born in 2014 are stored in `season-results-2014.json`. The roster file `girls-{year}.md` chooses the file before any request. Each file is keyed by player id, then by season label, then by event, then by pool. Each swim is a date, a time, and a competition name. Relays stay in the file as events whose name contains שליחים. There is no `relay` field.
 
 ```json
-"2024-2025": {
-  "season_id": "1605",
+"2023-2024": {
+  "season_id": "1533",
   "100 חזה": {
     "25": [
-      ["22.11.2024", "1:50.60"],
-      ["17.1.2025", "1:54.45"]
+      ["12.4.2024", "1:54.46", "ליגה צעירים בת ים"],
+      ["2.7.2024", "1:47.23", "ליגה לצעירים בית ברל 1"]
     ]
   },
   "4X50 חופשי שליחים": {
     "25": [
-      ["17.2.2025", "2:34.85"]
+      ["29.3.2024", "2:54.21", "אליפות חורף 10-11 מרכז"]
     ]
   }
 }
@@ -66,6 +68,6 @@ Girls born in 2015 are stored in `season-results-2015.json`. Girls born in 2014 
 
 Dates stay `D.M.YYYY`. Times stay `M:SS.hh`, including `0:37.68`. The same event and pool can have more than one time on the same date.
 
-The script prints JSON. `requests` is the number of HTTP requests. `skipped_seasons` are the copied seasons that were not requested. `from_date` is the latest stored date of the current season, and `added` is how many current-season results were new.
+The script prints JSON. `requests` is the number of HTTP requests. `skipped_seasons` are the copied seasons that were not requested. `refreshed_seasons` are seasons replaced because their stored swims had no competition name. `from_date` is the latest stored date of the current season, and `added` is how many current-season results were new.
 
-Tell the user the request count, which seasons were skipped, the current season, and which results were added from that date.
+Tell the user the request count, which seasons were skipped, which seasons were refreshed, the current season, and which results were added from that date.
