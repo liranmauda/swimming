@@ -2,7 +2,7 @@
 name: copy-swimmer-seasons
 description: >-
   Copies one swimmer's Loglig season results (תוצאות) into the season-results
-  file for her birth year. Use when the user asks to copy, fetch, or update
+  file for her birth year, then rebuilds data.js. Use when the user asks to copy, fetch, or update
   season results, תוצאות לפי עונה, or a season-results file. A season already
   copied is not requested
   again unless it is the current season. The current season is updated only
@@ -13,7 +13,7 @@ description: >-
 
 Copy the תוצאות table from the swimmer's Loglig page into the season-results file for her birth year. One season is one page. Make as few requests as possible. The script is the only client allowed to touch the network.
 
-Do not use curl, WebFetch, or a browser against Loglig or isr.org.il. Do not follow redirects yourself. Do not start a local web server. Do not edit the season-results files by hand. Do not change personal-record files or rebuild `data.js`.
+Do not use curl, WebFetch, or a browser against Loglig or isr.org.il. Do not follow redirects yourself. Do not start a local web server. Do not edit the season-results files by hand. Do not change personal-record files.
 
 ## Rules
 
@@ -69,5 +69,13 @@ Girls born in 2015 are stored in `season-results-2015.json`. Girls born in 2014 
 Dates stay `D.M.YYYY`. Times stay `M:SS.hh`, including `0:37.68`. The same event and pool can have more than one time on the same date.
 
 The script prints JSON. `requests` is the number of HTTP requests. `skipped_seasons` are the copied seasons that were not requested. `refreshed_seasons` are seasons replaced because their stored swims had no competition name. `from_date` is the latest stored date of the current season, and `added` is how many current-season results were new.
+
+After the script writes the season-results file, rebuild the lookup data:
+
+```bash
+python3 helpers/build_lookup_site.py
+```
+
+Increment the `data.js?v=` number in `index.html` and `list.html`. If the script exits non-zero, the season file was not updated, so do not rebuild `data.js`.
 
 Tell the user the request count, which seasons were skipped, which seasons were refreshed, the current season, and which results were added from that date.

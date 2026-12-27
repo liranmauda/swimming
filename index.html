@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>שיא ומיקום — ארנה 2026</title>
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=18">
   <script>
     document.documentElement.setAttribute("data-theme", "dark");
     try {
@@ -76,7 +76,21 @@
         <span id="date-hint" class="hint">יוצגו רק שיאים מהתאריך הזה ואילך, והמקום יחושב רק מולם. יום דורש חודש ושנה, וחודש דורש שנה.</span>
       </div>
       <div class="advanced-block">
-        <button type="button" id="advanced" class="secondary" aria-expanded="false" aria-controls="advanced-panel">מתקדם</button>
+        <div class="tool-buttons">
+          <button type="button" id="season-pick" class="secondary" aria-expanded="false" aria-controls="season-panel" disabled>עונה</button>
+          <button type="button" id="advanced" class="secondary" aria-expanded="false" aria-controls="advanced-panel" disabled>מתקדם</button>
+        </div>
+        <button type="button" id="nationals-only" class="secondary" aria-pressed="false" aria-describedby="nationals-hint">רק אליפות ישראל</button>
+        <p id="nationals-hint" class="hint">כשמסומן, כל החיפושים וההשוואות הם רק מול אליפות ישראל מאותו חודש ואותה שנה, באותו אורך בריכה, בלי מוקדמות ובלי תחרויות אחרות.</p>
+        <div id="season-panel" class="advanced" hidden>
+          <div class="age-years">
+            <fieldset id="season-options">
+              <legend class="visually-hidden">עונה</legend>
+            </fieldset>
+            <p id="season-empty" class="hint" hidden>אין עונה קודמת.</p>
+          </div>
+          <p class="hint">רק עונות שכבר נגמרו. הגיל בסוגריים הוא הגיל שלה בעונה הזו. העונה המסומנת חלה על כל ההשוואות.</p>
+        </div>
         <div id="advanced-panel" class="advanced" hidden>
           <fieldset class="options">
             <legend class="visually-hidden">אפשרויות מתקדמות</legend>
@@ -85,21 +99,21 @@
                 <input id="season-rank" type="checkbox" aria-describedby="season-rank-hint">
                 השוואה מול העונה של השיא (לא כולל עונות קודמות)
               </label>
-              <p id="season-rank-hint" class="hint">המקום מחושב מול בנות אותו שנתון בעונה שבה נקבע השיא.</p>
+              <p id="season-rank-hint" class="hint">המקום מחושב מול בנות אותו שנתון בעונה המסומנת. אם לא סומנה עונה, בעונה שבה נקבע השיא.</p>
             </div>
             <div class="option">
               <label class="check">
                 <input id="season-through" type="checkbox" aria-describedby="season-through-hint">
                 השוואה מול העונה של השיא (כולל עונות קודמות)
               </label>
-              <p id="season-through-hint" class="hint">המקום מחושב מול בנות אותו שנתון בעונה שבה נקבע השיא ובעונות שלפניה, בלי עונות שאחרי.</p>
+              <p id="season-through-hint" class="hint">המקום מחושב מול בנות אותו שנתון בעונה המסומנת ובעונות שלפניה. אם לא סומנה עונה, בעונה שבה נקבע השיא ובעונות שלפניה.</p>
             </div>
             <div class="option">
               <label class="check">
                 <input id="age-compare" type="checkbox" aria-describedby="age-compare-hint" aria-controls="age-years">
                 השוואה מול בנות מגילאים גדולים יותר, בלי גילאים קטנים יותר
               </label>
-              <p id="age-compare-hint" class="hint">המקום מחושב מול כל הבנות בשנתונים המסומנים, לפי השיא האחרון הרשום.</p>
+              <p id="age-compare-hint" class="hint">המקום מחושב מול כל הבנות בשנתונים המסומנים. בעונה מסומנת לפי התוצאה בעונה הזו, ובלי עונה לפי השיא האחרון הרשום.</p>
               <div id="age-years" class="age-years" hidden>
                 <fieldset>
                   <legend class="visually-hidden">שנתונים להשוואה</legend>
@@ -113,9 +127,9 @@
             <div class="option">
               <label class="check">
                 <input id="peer-compare" type="checkbox" aria-describedby="peer-compare-hint" aria-controls="peer-years">
-                השוואה רגילה מול ילידות שנה אחרת, באותו גיל
+                השוואה מול ילידות שנה אחרת, באותו גיל
               </label>
-              <p id="peer-compare-hint" class="hint">מסמנים שנתון מבוגר אחד, ושאר השנים לא ניתנות לסימון. השיא נבחן מול שיא העונה השמור לבנות האלה באותו גיל. אם העונה לא שמורה, אין נתונים.</p>
+              <p id="peer-compare-hint" class="hint">מסמנים שנתון אחד אחר, מבוגר או צעיר יותר. המקום מחושב מול שיא העונה השמור לבנות האלה כשהיו באותו גיל. העונה היא העונה המסומנת, ואם לא סומנה עונה — העונה שבה נקבע השיא. אם העונה לא שמורה, אין נתונים.</p>
               <div id="peer-years" class="age-years" hidden>
                 <fieldset>
                   <legend class="visually-hidden">שנתון להשוואה באותו גיל</legend>
@@ -123,7 +137,7 @@
                   <label class="check"><input type="checkbox" value="2014"> 2014</label>
                   <label class="check"><input type="checkbox" value="2013"> 2013</label>
                 </fieldset>
-                <p id="peer-year-note" class="hint" hidden>שנתון זהה או צעיר יותר לא ניתן לסימון.</p>
+                <p id="peer-year-note" class="hint" hidden>שנתון זהה לא ניתן לסימון.</p>
               </div>
             </div>
           </fieldset>
@@ -139,8 +153,8 @@
     <section id="result" class="result" aria-live="polite"></section>
     <p id="footnote" class="footnote"></p>
   </main>
-  <script src="data.js?v=12"></script>
+  <script src="data.js?v=19"></script>
   <script src="theme.js?v=2"></script>
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=37"></script>
 </body>
 </html>
