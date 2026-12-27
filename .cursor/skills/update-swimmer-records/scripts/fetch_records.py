@@ -8,9 +8,12 @@ URL is a loop and stops the run.
 """
 
 import argparse
+import fcntl
 import json
+import os
 import re
 import sys
+import time
 from datetime import date
 from html import unescape
 from http.client import HTTPConnection, HTTPSConnection
@@ -57,7 +60,37 @@ def clean(value):
     return re.sub(r"\s+", " ", unescape(text)).strip()
 
 
+def pace():
+    """Space request starts when LOGLIG_MIN_INTERVAL is set. Unset means no wait."""
+    raw = os.environ.get("LOGLIG_MIN_INTERVAL", "").strip()
+    if not raw:
+        return
+    try:
+        gap = float(raw)
+    except ValueError:
+        raise SystemExit(f"bad LOGLIG_MIN_INTERVAL: {raw}")
+    if gap <= 0:
+        return
+    path = os.environ.get("LOGLIG_STAMP_FILE", "/tmp/loglig-request-stamp")
+    directory = os.path.dirname(path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    with open(path, "a+") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        handle.seek(0)
+        stamped = handle.read().strip()
+        last = float(stamped) if stamped else 0.0
+        wait = last + gap - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        handle.seek(0)
+        handle.truncate()
+        handle.write(f"{time.time():.3f}")
+        handle.flush()
+
+
 def request_once(url):
+    pace()
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise SystemExit(f"unsupported url: {url}")
@@ -140,6 +173,8 @@ def fetch_player_page(url, season_file):
     html = decode(body)
     if "יותר מדי" in html:
         fail("Loglig rate limit; stopped", count)
+    if status == 200 and not is_records_page(html):
+        return None, count, current
     if status != 200 or not is_records_page(html):
         fail(f"player page was not the records page (status {status})", count)
     write_season(season_file, season)
@@ -411,6 +446,19 @@ def main():
         player_url = f"{LOGLIG}/Players/Details/{player_id}"
 
     html, player_requests, final_url = fetch_player_page(player_url, season_file)
+    if html is None:
+        match = PLAYER_RE.search(final_url or player_url or "")
+        emit(
+            {
+                "requests": counter[0] + player_requests,
+                "skipped": True,
+                "reason": "player page was not the records page (status 200)",
+                "player_id": match.group(1) if match else known_id or "",
+                "name": args.name or "",
+                "records": [],
+            }
+        )
+        return
     profile = parse_profile(html)
     records, relays = parse_records(html)
     player_id = PLAYER_RE.search(final_url).group(1)

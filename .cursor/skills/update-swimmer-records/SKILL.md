@@ -3,7 +3,7 @@ name: update-swimmer-records
 description: >-
   Updates one swimmer's personal records (שיאים אישיים, not relays) from the
   Loglig player URL written in the arena markdown files, using a single HTTP
-  request. Use when the user asks to update a swimmer's records, personal
+  request, then rebuilds data.js. Use when the user asks to update a swimmer's records, personal
   bests, or שיאים, including when they supply a competition
   link (comp.asp, AthleticsDisciplines, AthleticsDisciplineResults) and the
   markdown has no player URL.
@@ -59,12 +59,12 @@ If `## סיכום: {name}` already exists, recompute this swimmer's rows from th
 
 In `girls-{birth_year}.md`, set `עדכון אחרון` on this swimmer's roster row to the fetch date, `D.M.YYYY`. Leave every other girl's date unchanged. If that column is missing, add it and fill only this swimmer.
 
-Run:
+After the pool files and the roster date are updated, rebuild the lookup data:
 
 ```bash
 python3 helpers/build_lookup_site.py
 ```
 
-Increment the `data.js?v=` number in `index.html`.
+Increment the `data.js?v=` number in `index.html` and `list.html`. If the script exits non-zero, or the swimmer was skipped, do not rebuild `data.js`.
 
 Tell the user the request count from the JSON, which records changed, and which personal records were added. Do not include relays.

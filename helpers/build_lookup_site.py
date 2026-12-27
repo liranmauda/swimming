@@ -27,6 +27,7 @@ ROSTER_FILES = {
 SEASON_FILES = {
     "season-results-2015.json": 2015,
     "season-results-2014.json": 2014,
+    "season-results-2013.json": 2013,
 }
 # A birth year is ranked by season only when most of the roster has season results.
 SEASON_COVERAGE_MIN = 0.8
@@ -181,6 +182,21 @@ def season_of(value):
     return f"{start}-{start + 1}"
 
 
+def is_israeli_championship(meet):
+    text = re.sub(r"\s+", " ", str(meet or "").replace("״", '"').replace("׳", "'")).strip().lower()
+    if any(token in text for token in ("מוקדמ", "טרייל", "trial", "מים פתוחים")):
+        return False
+    return any(
+        phrase in text
+        for phrase in (
+            "אליפות ישראל",
+            "אליפויות ישראל",
+            "אליפות ארנה ישראל",
+            "אליפות arena ישראל",
+        )
+    )
+
+
 def keep_best(bucket, row):
     seconds = to_seconds(row["time"])
     current = bucket.get(row["id"])
@@ -191,9 +207,23 @@ def keep_best(bucket, row):
         bucket[row["id"]] = (seconds, row)
 
 
+def month_key(date):
+    match = SEASON_DATE.fullmatch(str(date or "").strip())
+    if not match:
+        return ""
+    month = int(match.group(2))
+    year = int(match.group(3))
+    if month < 1 or month > 12:
+        return ""
+    return f"{year}-{month:02d}"
+
+
 def parse_season_file(path, year, by_id):
     raw = json.loads(path.read_text())
     buckets = {}
+    national_seasons = {}
+    national_all = {}
+    national_months = {}
     covered = set()
     for sid, swimmer in (raw.get("swimmers") or {}).items():
         roster = by_id.get(sid)
@@ -214,19 +244,28 @@ def parse_season_file(path, year, by_id):
                             continue
                         date = str(swim[0]).strip()
                         swim_time = str(swim[1]).strip()
+                        meet = str(swim[2]).strip() if len(swim) > 2 else ""
                         if not TIME.fullmatch(swim_time) or swim_time == "00:00:00.00":
                             continue
                         if not SEASON_DATE.fullmatch(date):
                             continue
                         covered.add(sid)
-                        keep_best(buckets.setdefault(key, {}), {
+                        row = {
                             "id": sid,
                             "name": roster["name"],
                             "club": roster["club"],
                             "time": swim_time,
                             "date": date,
-                        })
-    return buckets, covered
+                            "meet": meet,
+                        }
+                        keep_best(buckets.setdefault(key, {}), row)
+                        if is_israeli_championship(meet):
+                            keep_best(national_seasons.setdefault(key, {}), dict(row))
+                            keep_best(national_all.setdefault(f"{year}|{pool}|{event}", {}), dict(row))
+                            stamp = month_key(date)
+                            if stamp:
+                                keep_best(national_months.setdefault(f"{year}|{stamp}|{pool}|{event}", {}), dict(row))
+    return buckets, national_seasons, national_all, national_months, covered
 
 
 def merge_records_into_seasons(buckets, tables, by_id, covered_by_year):
@@ -251,6 +290,7 @@ def merge_records_into_seasons(buckets, tables, by_id, covered_by_year):
                 "club": row["club"],
                 "time": row["time"],
                 "date": row["date"],
+                "meet": row.get("meet", ""),
             })
     return roster_counts
 
@@ -266,22 +306,78 @@ def season_rows(buckets):
     return seasons
 
 
+def ranked_rows(buckets):
+    tables = {}
+    for key in sorted(buckets):
+        rows = [dict(item[1]) for item in buckets[key].values()]
+        if not rows:
+            continue
+        rows.sort(key=lambda row: (to_seconds(row["time"]), row["name"], row["id"]))
+        for index, row in enumerate(rows, 1):
+            row["rank"] = index
+        tables[key] = rows
+    return tables
+
+
+def merge_bucket_maps(target, source):
+    for key, bucket in source.items():
+        dest = target.setdefault(key, {})
+        for _seconds, row in bucket.values():
+            keep_best(dest, row)
+
+
 def load_seasons(by_id, tables):
     buckets = {}
+    national_seasons = {}
+    national_all = {}
+    national_months = {}
     covered_by_year = {}
     for name, year in SEASON_FILES.items():
         path = ROOT / name
         if not path.exists():
             continue
-        file_buckets, covered = parse_season_file(path, year, by_id)
+        file_buckets, file_seasons, file_all, file_months, covered = parse_season_file(path, year, by_id)
         buckets.update(file_buckets)
+        merge_bucket_maps(national_seasons, file_seasons)
+        merge_bucket_maps(national_all, file_all)
+        merge_bucket_maps(national_months, file_months)
         covered_by_year[year] = covered
     roster_counts = merge_records_into_seasons(buckets, tables, by_id, covered_by_year)
+    for key, rows in tables.items():
+        year_text, pool, event = key.split("|", 2)
+        for row in rows:
+            if not is_israeli_championship(row.get("meet", "")):
+                continue
+            champion = {
+                "id": row["id"],
+                "name": row["name"],
+                "club": row["club"],
+                "time": row["time"],
+                "date": row["date"],
+                "meet": row.get("meet", ""),
+            }
+            keep_best(national_all.setdefault(key, {}), champion)
+            stamp = month_key(row["date"])
+            if stamp:
+                keep_best(national_months.setdefault(f"{year_text}|{stamp}|{pool}|{event}", {}), dict(champion))
+            season = season_of(row["date"])
+            if not season:
+                continue
+            keep_best(
+                national_seasons.setdefault(f"{year_text}|{season}|{pool}|{event}", {}),
+                dict(champion),
+            )
     coverage = {}
     for year, covered in covered_by_year.items():
         if covered and roster_counts.get(year):
             coverage[str(year)] = len(covered)
-    return season_rows(buckets), coverage
+    return (
+        season_rows(buckets),
+        coverage,
+        ranked_rows(national_all),
+        ranked_rows(national_seasons),
+        ranked_rows(national_months),
+    )
 
 
 def main():
@@ -303,12 +399,15 @@ def main():
         raise SystemExit("duplicate swimmer name")
 
     by_id = {swimmer["id"]: swimmer for swimmer in swimmers}
-    seasons, coverage = load_seasons(by_id, tables)
+    seasons, coverage, nationals, national_seasons, national_months = load_seasons(by_id, tables)
     payload = {
         "asOf": as_of,
         "events": EVENTS,
         "swimmers": swimmers,
         "tables": tables,
+        "nationals": nationals,
+        "nationalSeasons": national_seasons,
+        "nationalMonths": national_months,
         "seasonCoverageMin": SEASON_COVERAGE_MIN,
         "seasonCoverage": coverage,
         "seasons": seasons,
@@ -317,7 +416,9 @@ def main():
     (ROOT / "data.js").write_text(text)
     print(
         f"wrote {ROOT / 'data.js'} swimmers={len(swimmers)} tables={len(tables)} "
-        f"seasons={len(seasons)} coverage={coverage} bytes={len(text)}"
+        f"seasons={len(seasons)} nationals={len(nationals)} nationalSeasons={len(national_seasons)} "
+        f"nationalMonths={len(national_months)} "
+        f"coverage={coverage} bytes={len(text)}"
     )
 
 

@@ -18,7 +18,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urljoin
 
-SEASON_BIRTH_YEARS = ("2014", "2015")
+SEASON_BIRTH_YEARS = ("2013", "2014", "2015")
 
 
 def repo_root():
@@ -510,35 +510,32 @@ def main():
         old_clocks = {clock_identity(row) for row in existing}
         added = sum(1 for row in merged if clock_identity(row) not in old_clocks)
         collected[current["label"]] = {"season_id": current["id"], "results": merged}
-        have_current = True
-    else:
-        have_current = False
 
+    # An empty current season still has older seasons. Walk back until a page has no results.
     skipped = []
-    if have_current or existing:
-        for season in allowed:
-            if season["id"] == current["id"]:
-                continue
-            if copied_closed(stored, season, current["id"]):
-                skipped.append(season["label"])
-                continue
-            if season["id"] in pages:
-                page_html = pages[season["id"]]
-                used = 0
-            else:
-                page_html, used, _url = fetch_page(
-                    records.with_season(player_url, season["id"]),
-                    season["id"],
-                    requests_made,
-                )
-            requests_made += used
-            rows = parse_result_rows(page_html)
-            if not rows:
-                break
-            previous = list((stored.get(season["label"]) or {}).get("results") or [])
-            if previous and not has_competition(previous):
-                refreshed.append(season["label"])
-            collected[season["label"]] = {"season_id": season["id"], "results": rows}
+    for season in allowed:
+        if season["id"] == current["id"]:
+            continue
+        if copied_closed(stored, season, current["id"]):
+            skipped.append(season["label"])
+            continue
+        if season["id"] in pages:
+            page_html = pages[season["id"]]
+            used = 0
+        else:
+            page_html, used, _url = fetch_page(
+                records.with_season(player_url, season["id"]),
+                season["id"],
+                requests_made,
+            )
+        requests_made += used
+        rows = parse_result_rows(page_html)
+        if not rows:
+            break
+        previous = list((stored.get(season["label"]) or {}).get("results") or [])
+        if previous and not has_competition(previous):
+            refreshed.append(season["label"])
+        collected[season["label"]] = {"season_id": season["id"], "results": rows}
 
     collected = {label: collected[label] for label in sorted(collected, key=season_start)}
     today = date.today()

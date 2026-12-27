@@ -6,6 +6,8 @@ const eventName = params.get("event") || "";
 const swimmerId = params.get("id") || "";
 const season = /^\d{4}-\d{4}$/.test(params.get("season") || "") ? params.get("season") : "";
 const through = params.get("through") === "1";
+const nationalsOnly = params.get("nationals") === "1";
+const meetMonth = /^\d{4}-\d{2}$/.test(params.get("meetMonth") || "") ? params.get("meetMonth") : "";
 const rankedTime = /^\d+:\d{2}\.\d{2,3}$/.test(params.get("time") || "") ? params.get("time") : "";
 const recordDate = /^\d{1,2}\.\d{1,2}\.\d{4}$/.test(params.get("recordDate") || "") ? params.get("recordDate") : "";
 const title = document.querySelector("#title");
@@ -32,6 +34,20 @@ const peerYear = [2013, 2014, 2015].includes(Number(params.get("peer"))) ? Numbe
 if (!knownEvent || !knownPool || !knownYear) {
   title.textContent = "המשחה לא נמצא";
   lede.textContent = "אין טבלת שיאים לבקשה הזו.";
+} else if (params.has("years") && season) {
+  const rows = allowedAgeYears.length
+    ? ageSeasonRows(allowedAgeYears, season, pool, eventName, swimmerId, rankedTime, recordDate, through)
+    : [];
+  const label = joinYears(allowedAgeYears);
+  const seasonText = through ? `עד עונת ${season}, כולל העונות שלפניה` : `עונת ${season}`;
+  document.title = `${eventName} · בריכת ${pool} מטר · ילידות ${label} · ${through ? `עד עונת ${season}` : `עונת ${season}`}`;
+  title.textContent = eventName;
+  lede.textContent = rows.length
+    ? `בריכת ${pool} מטר · ילידות ${label} · ${seasonText}. ${rows.length} בנות עם תוצאה, מהמהירה לאיטית.`
+    : allowedAgeYears.length
+      ? `בריכת ${pool} מטר · ילידות ${label} · ${seasonText}. אין תוצאה שמורה.`
+      : "אין שנתון מבוגר יותר להשוואה.";
+  if (rows.length) renderTable(rows, swimmerId, false, true);
 } else if (params.has("years")) {
   const rows = allowedAgeYears.length
     ? ageRows(allowedAgeYears, pool, eventName, swimmerId, rankedTime, recordDate)
@@ -46,7 +62,7 @@ if (!knownEvent || !knownPool || !knownYear) {
       : "אין שנתון מבוגר יותר להשוואה.";
   if (rows.length) renderTable(rows, swimmerId, false, true);
 } else if (peerYear && season) {
-  const allowed = !subject || peerYear < subject.year;
+  const allowed = !subject || peerYear !== subject.year;
   const rows = allowed
     ? peerRows(peerYear, season, pool, eventName, swimmerId, rankedTime, recordDate)
     : [];
@@ -56,7 +72,7 @@ if (!knownEvent || !knownPool || !knownYear) {
     ? `בריכת ${pool} מטר · ילידות ${peerYear} · עונת ${season}. ${rows.length} בנות עם שיא עונה שמור, מהמהירה לאיטית.`
     : allowed
       ? "אין נתונים."
-      : "שנתון זהה או צעיר יותר לא נכלל בהשוואה.";
+      : "שנתון זהה לא נכלל בהשוואה.";
   if (rows.length) renderTable(rows, swimmerId, false, true);
 } else if (season) {
   const rows = seasonRows(year, season, pool, eventName, swimmerId, rankedTime, recordDate, through);
@@ -68,13 +84,44 @@ if (!knownEvent || !knownPool || !knownYear) {
     : `בריכת ${pool} מטר · ילידות ${year} · ${seasonText}. אין תוצאה שמורה.`;
   if (rows.length) renderTable(rows, swimmerId, true);
 } else {
-  const rows = data.tables[`${year}|${pool}|${eventName}`] || [];
+  const rows = tableRows(year, pool, eventName);
   document.title = `${eventName} · בריכת ${pool} מטר — ילידות ${year}`;
   title.textContent = eventName;
+  const kind = nationalsOnly ? "תוצאה" : "שיא רשום";
   lede.textContent = rows.length
-    ? `בריכת ${pool} מטר · ילידות ${year}. ${rows.length} בנות עם שיא רשום, מהמהירה לאיטית.`
-    : `בריכת ${pool} מטר · ילידות ${year}. אין שיא רשום.`;
+    ? `בריכת ${pool} מטר · ילידות ${year}. ${rows.length} בנות עם ${kind}, מהמהירה לאיטית.`
+    : `בריכת ${pool} מטר · ילידות ${year}. אין ${kind}.`;
   if (rows.length) renderTable(rows, swimmerId, false);
+}
+
+if (nationalsOnly && knownEvent && knownPool && knownYear && lede.textContent) {
+  const when = monthPhrase(meetMonth);
+  lede.textContent += when
+    ? ` רק אליפות ישראל ב${when}, באותו אורך בריכה, בלי מוקדמות.`
+    : " רק אליפות ישראל באותו אורך בריכה, בלי מוקדמות.";
+}
+
+function monthPhrase(key) {
+  const names = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+  const match = /^(\d{4})-(\d{2})$/.exec(key || "");
+  if (!match) return "";
+  const name = names[Number(match[2])] || "";
+  return name ? `${name} ${match[1]}` : "";
+}
+
+function monthRows(year, pool, eventName) {
+  if (!meetMonth) return [];
+  return (data.nationalMonths || {})[`${year}|${meetMonth}|${pool}|${eventName}`] || [];
+}
+
+function tableRows(year, pool, eventName) {
+  if (nationalsOnly && meetMonth) return monthRows(year, pool, eventName);
+  const source = nationalsOnly ? (data.nationals || {}) : data.tables;
+  return source[`${year}|${pool}|${eventName}`] || [];
+}
+
+function seasonStore() {
+  return nationalsOnly ? (data.nationalSeasons || {}) : (data.seasons || {});
 }
 
 function seasonStart(label) {
@@ -94,11 +141,12 @@ function seasonOf(value) {
 
 function recordById(year, pool, eventName) {
   const records = new Map();
-  for (const row of data.tables[`${year}|${pool}|${eventName}`] || []) records.set(row.id, row);
+  for (const row of tableRows(year, pool, eventName)) records.set(row.id, row);
   return records;
 }
 
 function bestInSeasonWindow(year, season, pool, eventName, through) {
+  if (nationalsOnly && meetMonth) return monthRows(year, pool, eventName).map((row) => ({ ...row }));
   const limit = seasonStart(season);
   const records = recordById(year, pool, eventName);
   const best = new Map();
@@ -109,7 +157,7 @@ function bestInSeasonWindow(year, season, pool, eventName, through) {
     if (!current || toMilliseconds(row.time) < toMilliseconds(current.time)) best.set(row.id, { ...row });
   };
   if (through) {
-    for (const [key, swims] of Object.entries(data.seasons || {})) {
+    for (const [key, swims] of Object.entries(seasonStore())) {
       const parts = key.split("|");
       if (parts.length < 4) continue;
       const [keyYear, label, keyPool, ...eventParts] = parts;
@@ -119,7 +167,7 @@ function bestInSeasonWindow(year, season, pool, eventName, through) {
       for (const row of swims) consider(row);
     }
   } else {
-    for (const row of (data.seasons || {})[`${year}|${season}|${pool}|${eventName}`] || []) consider(row);
+    for (const row of seasonStore()[`${year}|${season}|${pool}|${eventName}`] || []) consider(row);
   }
   for (const record of records.values()) {
     const start = seasonStart(seasonOf(record.date));
@@ -163,7 +211,7 @@ function seasonRows(year, season, pool, eventName, swimmerId, rankedTime, record
 function ageRows(years, pool, eventName, swimmerId, rankedTime, recordDate) {
   const rows = [];
   for (const year of years) {
-    for (const row of data.tables[`${year}|${pool}|${eventName}`] || []) {
+    for (const row of tableRows(year, pool, eventName)) {
       rows.push({ ...row, year: String(year) });
     }
   }
@@ -172,7 +220,7 @@ function ageRows(years, pool, eventName, swimmerId, rankedTime, recordDate) {
     if (!existing) {
       const swimmer = (data.swimmers || []).find((item) => item.id === swimmerId);
       const own = swimmer
-        ? (data.tables[`${swimmer.year}|${pool}|${eventName}`] || []).find((row) => row.id === swimmerId)
+        ? tableRows(swimmer.year, pool, eventName).find((row) => row.id === swimmerId)
         : null;
       const sameTime = own && toMilliseconds(own.time) === toMilliseconds(rankedTime);
       rows.push({
@@ -197,8 +245,45 @@ function ageRows(years, pool, eventName, swimmerId, rankedTime, recordDate) {
   return rows;
 }
 
+function ageSeasonRows(years, season, pool, eventName, swimmerId, rankedTime, recordDate, through) {
+  const rows = [];
+  for (const year of years) {
+    for (const row of bestInSeasonWindow(year, season, pool, eventName, through)) {
+      rows.push({ ...row, meet: row.meet || "", year: String(year) });
+    }
+  }
+  if (swimmerId && rankedTime) {
+    let existing = rows.find((row) => row.id === swimmerId);
+    if (!existing) {
+      const swimmer = (data.swimmers || []).find((item) => item.id === swimmerId);
+      rows.push({
+        id: swimmerId,
+        name: swimmer ? swimmer.name : "",
+        club: swimmer ? swimmer.club : "",
+        time: rankedTime,
+        date: recordDate || "",
+        meet: "",
+        year: swimmer ? String(swimmer.year) : "",
+      });
+    } else if (toMilliseconds(existing.time) !== toMilliseconds(rankedTime)) {
+      existing.time = rankedTime;
+      existing.date = recordDate || "";
+      existing.meet = "";
+    } else if (recordDate) {
+      existing.date = recordDate;
+    }
+  }
+  rows.sort(compareSwimRows);
+  rows.forEach((row, index) => {
+    row.rank = index + 1;
+  });
+  return rows;
+}
+
 function peerRows(peerYear, season, pool, eventName, swimmerId, rankedTime, recordDate) {
-  const source = (data.seasons || {})[`${peerYear}|${season}|${pool}|${eventName}`] || [];
+  const source = nationalsOnly && meetMonth
+    ? monthRows(peerYear, pool, eventName)
+    : (seasonStore()[`${peerYear}|${season}|${pool}|${eventName}`] || []);
   if (!source.length) return [];
   const rows = source.map((row) => ({
     ...row,
@@ -210,7 +295,7 @@ function peerRows(peerYear, season, pool, eventName, swimmerId, rankedTime, reco
     if (!existing) {
       const swimmer = (data.swimmers || []).find((item) => item.id === swimmerId);
       const own = swimmer
-        ? (data.tables[`${swimmer.year}|${pool}|${eventName}`] || []).find((row) => row.id === swimmerId)
+        ? tableRows(swimmer.year, pool, eventName).find((row) => row.id === swimmerId)
         : null;
       const sameTime = own && toMilliseconds(own.time) === toMilliseconds(rankedTime);
       rows.push({
