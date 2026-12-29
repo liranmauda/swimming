@@ -1,6 +1,9 @@
 __pycache__/
 *.pyc
 
+# Hallmark design scratch: build log, screenshots, preflight. The site does not read it.
+.hallmark/
+
 # Installed agent skills (project-local). Hand-written skills stay tracked.
 .cursor/skills/banner-design/
 .cursor/skills/brand/

@@ -40,12 +40,12 @@ if (!knownEvent || !knownPool || !knownYear) {
     : [];
   const label = joinYears(allowedAgeYears);
   const seasonText = through ? `עד עונת ${season}, כולל העונות שלפניה` : `עונת ${season}`;
-  document.title = `${eventName} · בריכת ${pool} מטר · ילידות ${label} · ${through ? `עד עונת ${season}` : `עונת ${season}`}`;
+  document.title = `${eventName}, בריכת ${pool} מטר, ילידות ${label}, ${through ? `עד עונת ${season}` : `עונת ${season}`}`;
   title.textContent = eventName;
   lede.textContent = rows.length
-    ? `בריכת ${pool} מטר · ילידות ${label} · ${seasonText}. ${rows.length} בנות עם תוצאה, מהמהירה לאיטית.`
+    ? `בריכת ${pool} מטר, ילידות ${label}, ${seasonText}. ${rows.length} בנות עם תוצאה, מהמהירה לאיטית.`
     : allowedAgeYears.length
-      ? `בריכת ${pool} מטר · ילידות ${label} · ${seasonText}. אין תוצאה שמורה.`
+      ? `בריכת ${pool} מטר, ילידות ${label}, ${seasonText}. אין תוצאה שמורה.`
       : "אין שנתון מבוגר יותר להשוואה.";
   if (rows.length) renderTable(rows, swimmerId, false, true);
 } else if (params.has("years")) {
@@ -53,12 +53,12 @@ if (!knownEvent || !knownPool || !knownYear) {
     ? ageRows(allowedAgeYears, pool, eventName, swimmerId, rankedTime, recordDate)
     : [];
   const label = joinYears(allowedAgeYears);
-  document.title = `${eventName} · בריכת ${pool} מטר · ילידות ${label}`;
+  document.title = `${eventName}, בריכת ${pool} מטר, ילידות ${label}`;
   title.textContent = eventName;
   lede.textContent = rows.length
-    ? `בריכת ${pool} מטר · ילידות ${label}. ${rows.length} בנות עם שיא רשום, מהמהירה לאיטית.`
+    ? `בריכת ${pool} מטר, ילידות ${label}. ${rows.length} בנות עם שיא רשום, מהמהירה לאיטית.`
     : allowedAgeYears.length
-      ? `בריכת ${pool} מטר · ילידות ${label}. אין שיא רשום.`
+      ? `בריכת ${pool} מטר, ילידות ${label}. אין שיא רשום.`
       : "אין שנתון מבוגר יותר להשוואה.";
   if (rows.length) renderTable(rows, swimmerId, false, true);
 } else if (peerYear && season) {
@@ -66,10 +66,10 @@ if (!knownEvent || !knownPool || !knownYear) {
   const rows = allowed
     ? peerRows(peerYear, season, pool, eventName, swimmerId, rankedTime, recordDate)
     : [];
-  document.title = `${eventName} · בריכת ${pool} מטר · ילידות ${peerYear} · עונת ${season}`;
+  document.title = `${eventName}, בריכת ${pool} מטר, ילידות ${peerYear}, עונת ${season}`;
   title.textContent = eventName;
   lede.textContent = rows.length
-    ? `בריכת ${pool} מטר · ילידות ${peerYear} · עונת ${season}. ${rows.length} בנות עם שיא עונה שמור, מהמהירה לאיטית.`
+    ? `בריכת ${pool} מטר, ילידות ${peerYear}, עונת ${season}. ${rows.length} בנות עם שיא עונה שמור, מהמהירה לאיטית.`
     : allowed
       ? "אין נתונים."
       : "שנתון זהה לא נכלל בהשוואה.";
@@ -77,20 +77,20 @@ if (!knownEvent || !knownPool || !knownYear) {
 } else if (season) {
   const rows = seasonRows(year, season, pool, eventName, swimmerId, rankedTime, recordDate, through);
   const seasonText = through ? `עד עונת ${season}, כולל העונות שלפניה` : `עונת ${season}`;
-  document.title = `${eventName} · בריכת ${pool} מטר · ${through ? `עד עונת ${season}` : `עונת ${season}`}`;
+  document.title = `${eventName}, בריכת ${pool} מטר, ${through ? `עד עונת ${season}` : `עונת ${season}`}`;
   title.textContent = eventName;
   lede.textContent = rows.length
-    ? `בריכת ${pool} מטר · ילידות ${year} · ${seasonText}. ${rows.length} בנות עם תוצאה, מהמהירה לאיטית.`
-    : `בריכת ${pool} מטר · ילידות ${year} · ${seasonText}. אין תוצאה שמורה.`;
+    ? `בריכת ${pool} מטר, ילידות ${year}, ${seasonText}. ${rows.length} בנות עם תוצאה, מהמהירה לאיטית.`
+    : `בריכת ${pool} מטר, ילידות ${year}, ${seasonText}. אין תוצאה שמורה.`;
   if (rows.length) renderTable(rows, swimmerId, true);
 } else {
   const rows = tableRows(year, pool, eventName);
-  document.title = `${eventName} · בריכת ${pool} מטר — ילידות ${year}`;
+  document.title = `${eventName}, בריכת ${pool} מטר, ילידות ${year}`;
   title.textContent = eventName;
   const kind = nationalsOnly ? "תוצאה" : "שיא רשום";
   lede.textContent = rows.length
-    ? `בריכת ${pool} מטר · ילידות ${year}. ${rows.length} בנות עם ${kind}, מהמהירה לאיטית.`
-    : `בריכת ${pool} מטר · ילידות ${year}. אין ${kind}.`;
+    ? `בריכת ${pool} מטר, ילידות ${year}. ${rows.length} בנות עם ${kind}, מהמהירה לאיטית.`
+    : `בריכת ${pool} מטר, ילידות ${year}. אין ${kind}.`;
   if (rows.length) renderTable(rows, swimmerId, false);
 }
 
@@ -362,10 +362,10 @@ function renderTable(rows, currentId, seasonMode, showYear = false) {
   for (const row of rows) {
     const tr = document.createElement("tr");
     if (currentId && row.id === currentId) tr.className = "is-current";
-    const cells = [cell(String(row.rank), "num"), nameCell(row)];
-    if (showYear) cells.push(cell(String(row.year || ""), "num"));
-    cells.push(cell(row.club), cell(row.time, "num"), cell(row.date, "num"));
-    if (!seasonMode) cells.push(cell(row.meet));
+    const cells = [cell(String(row.rank), "num", "#"), nameCell(row)];
+    if (showYear) cells.push(cell(String(row.year || ""), "num", "שנתון"));
+    cells.push(cell(row.club, "", "אגודה"), cell(row.time, "num", seasonMode ? "תוצאה" : "שיא"), cell(row.date, "num", "תאריך"));
+    if (!seasonMode) cells.push(cell(row.meet, "", "תחרות"));
     tr.append(...cells);
     body.append(tr);
   }
@@ -381,6 +381,7 @@ function renderTable(rows, currentId, seasonMode, showYear = false) {
 
 function nameCell(row) {
   const td = document.createElement("td");
+  td.dataset.label = "שם";
   const url = /^\d+$/.test(row.id || "")
     ? `https://loglig.com:2053/Players/Details/${row.id}`
     : "";
@@ -397,10 +398,11 @@ function nameCell(row) {
   return td;
 }
 
-function cell(text, className) {
+function cell(text, className, label) {
   const td = document.createElement("td");
   td.textContent = text;
   if (className) td.className = className;
+  if (label) td.dataset.label = label;
   return td;
 }
 
