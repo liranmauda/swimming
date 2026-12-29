@@ -139,6 +139,11 @@ peerCompareInput.addEventListener("change", () => {
 
 for (const input of peerYearInputs) {
   input.addEventListener("change", () => {
+    if (input.checked) {
+      for (const other of peerYearInputs) {
+        if (other !== input) other.checked = false;
+      }
+    }
     syncAdvancedChoices();
     if (peerCompareInput.checked && nameInput.value.trim()) form.requestSubmit();
   });
@@ -472,9 +477,8 @@ function activePeerYear(swimmerYear) {
   let blockedSame = false;
   for (const input of peerYearInputs) {
     const same = known && Number(input.value) === swimmerYear;
-    const held = Boolean(peerOn && chosen && input !== chosen);
-    input.disabled = !peerOn || same || held;
-    input.closest(".check").classList.toggle("is-disabled", peerOn && (same || held));
+    input.disabled = !peerOn || same;
+    input.closest(".check").classList.toggle("is-disabled", peerOn && same);
     if (same) blockedSame = true;
   }
   peerYearNote.hidden = !peerOn || !blockedSame;
@@ -532,9 +536,9 @@ function currentSeasonStart(date = new Date()) {
   return month >= 9 ? year : year - 1;
 }
 
-function pastSeasonChoices(birthYear) {
+function seasonChoices(birthYear) {
   const firstStart = birthYear + 9;
-  const lastStart = currentSeasonStart() - 1;
+  const lastStart = currentSeasonStart();
   const choices = [];
   for (let start = firstStart; start <= lastStart; start += 1) {
     choices.push({ label: `${start}-${start + 1}`, age: start + 1 - birthYear });
@@ -569,7 +573,7 @@ function renderSeasons(swimmer, selected) {
     selectedSeason = "";
     return;
   }
-  const choices = pastSeasonChoices(swimmer.year);
+  const choices = seasonChoices(swimmer.year);
   seasonEmpty.hidden = choices.length > 0;
   const available = new Set(choices.map((choice) => choice.label));
   if (selected && !available.has(selected)) selected = "";
@@ -674,11 +678,13 @@ function setNationalsOnly(on) {
   nationalsButton.classList.toggle("is-on", on);
 }
 
-function writeFootnote(text) {
-  const limit = nationalsOnly()
-    ? " החישוב הוא רק לפי אליפות ישראל מאותו חודש ואותה שנה, באותו אורך בריכה, בלי מוקדמות ובלי תחרויות אחרות."
-    : "";
-  footnote.textContent = `${text}${limit}`;
+function writeFootnote(text, limit) {
+  const extra = limit === undefined
+    ? (nationalsOnly()
+      ? " החישוב הוא רק לפי אליפות ישראל מאותו חודש ואותה שנה, באותו אורך בריכה, בלי מוקדמות ובלי תחרויות אחרות."
+      : "")
+    : limit;
+  footnote.textContent = `${text}${extra}`;
 }
 
 function absentText(kind, dated) {
@@ -705,7 +711,10 @@ function setFootnote(minimum, compare = "", year = null, years = [], peerYear = 
       : peerYear
         ? `המקום הוא מול שיא העונה השמור לילידות ${peerYear}, באותו גיל.`
         : "יש לסמן שנתון כדי לחשב את המקום.";
-    writeFootnote(`${asOf}${rule}${windowText} אם העונה לא שמורה, אין נתונים.`);
+    const limit = nationalsOnly()
+      ? " ההשוואה היא מול אליפות ישראל באותו גיל ואותו אורך בריכה, בלי מוקדמות. אם בחודש של התוצאה אין אליפות, נלקחת האליפות מאותה עונה."
+      : "";
+    writeFootnote(`${asOf}${rule}${windowText} אם העונה לא שמורה, אין נתונים.`, limit);
     return;
   }
   if (compare === "ages") {
@@ -1052,18 +1061,14 @@ function peerPoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, 
     return card;
   }
 
-  const recordSeason = chosenSeason || seasonOf(effectiveHit.date);
+  const recordSeason = chosenSeason || seasonOf(effectiveHit && effectiveHit.date);
   const offset = swimmer.year - peerYear;
   const targetSeason = shiftSeason(recordSeason, -offset);
   if (!targetSeason) return missing("אין עונה לשיא הזה, אז אי אפשר להשוות לגיל זהה.");
 
-  const herMonth = monthKey(effectiveHit.date);
-  const meetMonth = nationalsOnly()
-    ? monthInSeason(targetSeason, Number((herMonth || "").slice(5)))
-    : "";
-  const field = meetMonth
-    ? datedRows(nationalMonthRows(peerYear, pool, eventName, meetMonth), minimum)
-    : seasonRows(peerYear, targetSeason, pool, eventName);
+  const compared = peerField(peerYear, targetSeason, pool, eventName, effectiveHit && effectiveHit.date, minimum);
+  const field = compared.rows;
+  const meetMonth = compared.month;
   if (!field.length) {
     card.append(poolHeading("", pool));
     appendTimeOnly(card, timeText, whenText);
@@ -1091,6 +1096,7 @@ function peerPoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, 
   const peerLabel = chosenSeason
     ? `עונת ${targetSeason} · ${seasonShiftShort(offset)} עונת ${chosenSeason} (גיל ${seasonAge(chosenSeason, swimmer.year)})`
     : `עונת ${targetSeason} · ${seasonShiftShort(offset)}`;
+  const sourceLabel = compared.winter ? "אליפות חורף 10-11" : monthPhrase(meetMonth);
   appendResult(
     card,
     placed.rank,
@@ -1100,7 +1106,7 @@ function peerPoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, 
     whenText,
     targetSeason,
     false,
-    [peerLabel, monthPhrase(meetMonth)].filter(Boolean).join(" · "),
+    [peerLabel, sourceLabel].filter(Boolean).join(" · "),
   );
   return card;
 }
@@ -1556,6 +1562,55 @@ function monthInSeason(season, month) {
   if (!Number.isFinite(start) || month < 1 || month > 12) return "";
   const year = month >= 9 ? start : start + 1;
   return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+function seasonOfMonth(stamp) {
+  const match = /^(\d{4})-(\d{2})$/.exec(stamp || "");
+  if (!match) return "";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const start = month >= 9 ? year : year - 1;
+  return `${start}-${start + 1}`;
+}
+
+function winterSeasonRows(year, season, pool, eventName) {
+  if (!season) return [];
+  return (data.winterSeasons || {})[`${year}|${season}|${pool}|${eventName}`] || [];
+}
+
+function fullestNationalMonth(year, season, pool, eventName, skipMonth) {
+  const prefix = `${year}|`;
+  const suffix = `|${pool}|${eventName}`;
+  let bestMonth = "";
+  let bestRows = [];
+  for (const [key, rows] of Object.entries(data.nationalMonths || {})) {
+    if (!rows.length || !key.startsWith(prefix) || !key.endsWith(suffix)) continue;
+    const stamp = key.slice(prefix.length, key.length - suffix.length);
+    if (!/^\d{4}-\d{2}$/.test(stamp) || stamp === skipMonth || seasonOfMonth(stamp) !== season) continue;
+    if (rows.length > bestRows.length || (rows.length === bestRows.length && stamp < bestMonth)) {
+      bestMonth = stamp;
+      bestRows = rows;
+    }
+  }
+  return { month: bestMonth, rows: bestRows };
+}
+
+function peerField(peerYear, targetSeason, pool, eventName, recordDate, minimum) {
+  if (!nationalsOnly()) {
+    return { rows: datedRows(seasonRows(peerYear, targetSeason, pool, eventName), minimum), month: "", winter: false };
+  }
+  const herMonth = monthKey(recordDate);
+  const preferred = monthInSeason(targetSeason, Number((herMonth || "").slice(5)));
+  const preferredRows = nationalMonthRows(peerYear, pool, eventName, preferred);
+  if (preferredRows.length) {
+    return { rows: datedRows(preferredRows, minimum), month: preferred, winter: false };
+  }
+  const fallback = fullestNationalMonth(peerYear, targetSeason, pool, eventName, preferred);
+  if (fallback.rows.length) {
+    return { rows: datedRows(fallback.rows, minimum), month: fallback.month, winter: false };
+  }
+  const winterRows = winterSeasonRows(peerYear, targetSeason, pool, eventName);
+  return { rows: datedRows(winterRows, minimum), month: "", winter: winterRows.length > 0 };
 }
 
 function nationalMonthRows(year, pool, eventName, month) {
