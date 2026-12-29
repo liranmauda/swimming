@@ -25,6 +25,62 @@ const dateInputs = [
 const form = document.querySelector("#lookup");
 const result = document.querySelector("#result");
 const formNote = document.querySelector("#form-note");
+
+function clearFieldErrors() {
+  for (const input of [nameInput, strokeInput, distanceInput, ...timeInputs, ...dateInputs]) {
+    input.removeAttribute("aria-invalid");
+    const described = (input.getAttribute("aria-describedby") || "")
+      .split(/\s+/)
+      .filter((id) => id && id !== "form-note")
+      .join(" ");
+    if (described) input.setAttribute("aria-describedby", described);
+    else input.removeAttribute("aria-describedby");
+  }
+}
+
+function markFields(fields) {
+  clearFieldErrors();
+  for (const input of fields) {
+    input.setAttribute("aria-invalid", "true");
+    const ids = new Set((input.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+    ids.add("form-note");
+    input.setAttribute("aria-describedby", [...ids].join(" "));
+  }
+}
+
+function setFormNote(text, state = "", options = {}) {
+  formNote.classList.toggle("is-error", state === "error");
+  formNote.classList.toggle("is-loading", state === "loading");
+  if (!text) {
+    formNote.replaceChildren();
+    formNote.hidden = true;
+    formNote.setAttribute("role", "status");
+    clearFieldErrors();
+    return;
+  }
+  formNote.hidden = false;
+  const fields = options.fields || [];
+  if (state === "error") {
+    formNote.setAttribute("role", "alert");
+    formNote.replaceChildren();
+    const target = fields[0];
+    if (target) {
+      const link = document.createElement("a");
+      link.href = `#${target.id}`;
+      link.textContent = text;
+      formNote.append(link);
+    } else {
+      formNote.textContent = text;
+    }
+    if (fields.length) markFields(fields);
+    else clearFieldErrors();
+    if (options.focus) formNote.focus();
+    return;
+  }
+  formNote.setAttribute("role", "status");
+  formNote.textContent = text;
+  clearFieldErrors();
+}
 const footnote = document.querySelector("#footnote");
 const nameList = document.querySelector("#name-list");
 const nationalsButton = document.querySelector("#nationals-only");
@@ -152,14 +208,16 @@ for (const input of peerYearInputs) {
 document.querySelector("#clear").addEventListener("click", async () => {
   const button = document.querySelector("#clear");
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   resetForm();
-  formNote.textContent = "מנקה את המטמון…";
+  setFormNote("מנקה את המטמון…", "loading");
   try {
     await refreshCachedAssets();
     location.replace(location.pathname);
   } catch (error) {
-    formNote.textContent = "הטופס נוקה. המטמון לא התרענן.";
+    setFormNote("הטופס נוקה. המטמון לא התרענן.", "error");
     button.disabled = false;
+    button.removeAttribute("aria-busy");
     nameInput.focus();
   }
 });
@@ -174,9 +232,10 @@ form.addEventListener("submit", (event) => {
   const entered = enteredTime();
   const dated = enteredDate();
   if (!entered.ok || !dated.ok) {
+    const failure = !entered.ok ? entered : dated;
     result.replaceChildren();
     setFootnote(null);
-    formNote.textContent = !entered.ok ? entered.message : dated.message;
+    setFormNote(failure.message, "error", { focus: true, fields: failure.fields });
     return;
   }
   if (entered.value) {
@@ -269,15 +328,15 @@ function readQuery() {
   const timeOk = !time || writeTimeInputs(time);
   const dateOk = !date || writeDateInputs(date);
   syncTimeField();
-  if (!timeOk) formNote.textContent = "אפשר להזין רק ספרות.";
-  else if (!dateOk) formNote.textContent = "התאריך צריך להיות בפורמט DD/MM/YYYY.";
+  if (!timeOk) setFormNote("אפשר להזין רק ספרות.", "error", { fields: timeInputs });
+  else if (!dateOk) setFormNote("התאריך צריך יום, חודש ושנה.", "error", { fields: dateInputs });
   if (name) {
     const entered = enteredTime();
     const dated = enteredDate();
     if (!timeOk || !entered.ok) {
-      formNote.textContent = entered.message || "אפשר להזין רק ספרות.";
+      setFormNote(entered.message || "אפשר להזין רק ספרות.", "error", { fields: entered.fields || timeInputs });
     } else if (!dateOk || !dated.ok) {
-      formNote.textContent = dated.message || "התאריך צריך להיות בפורמט DD/MM/YYYY.";
+      setFormNote(dated.message || "התאריך צריך יום, חודש ושנה.", "error", { fields: dated.fields || dateInputs });
     } else {
       show(name, strokeInput.value, distanceInput.value, entered.value, dated.minimum, compare);
     }
@@ -315,7 +374,7 @@ function resetForm() {
   setNationalsOnly(false);
   syncAdvancedAccess();
   syncAdvancedChoices();
-  formNote.textContent = "";
+  setFormNote("");
   setFootnote(null, "", null);
   result.replaceChildren();
 }
@@ -353,13 +412,13 @@ function enteredTime() {
   if (timeInputs[0].disabled) return { ok: true, value: "" };
   const parts = timeInputs.map((input) => input.value);
   if (parts.some((part) => !/^\d*$/.test(part))) {
-    return { ok: false, message: "אפשר להזין רק ספרות." };
+    return { ok: false, message: "אפשר להזין רק ספרות.", fields: timeInputs.filter((input) => !/^\d*$/.test(input.value)) };
   }
   if (parts.every((part) => part === "")) return { ok: true, value: "" };
   const minutes = Number(parts[0] || "0");
   const seconds = Number(parts[1] || "0");
   const millis = Number((parts[2] || "0").padStart(3, "0"));
-  if (seconds >= 60) return { ok: false, message: "השניות צריכות להיות בין 00 ל־59." };
+  if (seconds >= 60) return { ok: false, message: "השניות צריכות להיות בין 00 ל־59.", fields: [timeInputs[1]] };
   return {
     ok: true,
     value: `${minutes}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`,
@@ -382,9 +441,9 @@ function bindDigitInputs(inputs) {
       const cleaned = input.value.replace(/\D/g, "").slice(0, Number(input.maxLength));
       if (input.value !== cleaned) input.value = cleaned;
       if (hadNonDigit) {
-        formNote.textContent = "אפשר להזין רק ספרות.";
+        setFormNote("אפשר להזין רק ספרות.", "error", { fields: [input] });
       } else if (formNote.textContent === "אפשר להזין רק ספרות.") {
-        formNote.textContent = "";
+        setFormNote("");
       }
       const next = inputs[index + 1];
       if (cleaned.length === Number(input.maxLength) && next && !next.disabled) next.focus();
@@ -761,28 +820,28 @@ function formatCutoff(minimum) {
 function enteredDate() {
   const [dayText, monthText, yearText] = dateInputs.map((input) => input.value);
   if ([dayText, monthText, yearText].some((part) => !/^\d*$/.test(part))) {
-    return { ok: false, message: "אפשר להזין רק ספרות." };
+    return { ok: false, message: "אפשר להזין רק ספרות.", fields: dateInputs.filter((input) => !/^\d*$/.test(input.value)) };
   }
   if (dayText === "" && monthText === "" && yearText === "") {
     return { ok: true, value: "", minimum: null };
   }
   if (dayText !== "" && (monthText === "" || yearText === "")) {
-    return { ok: false, message: "אם מוזן יום, צריך להזין גם חודש ושנה." };
+    return { ok: false, message: "אם מוזן יום, צריך להזין גם חודש ושנה.", fields: dateInputs.filter((input) => input.value === "") };
   }
   if (monthText !== "" && yearText === "") {
-    return { ok: false, message: "אם מוזן חודש, צריך להזין גם שנה." };
+    return { ok: false, message: "אם מוזן חודש, צריך להזין גם שנה.", fields: [dateInputs[2]] };
   }
   if (!/^\d{4}$/.test(yearText)) {
-    return { ok: false, message: "השנה צריכה להיות בת ארבע ספרות." };
+    return { ok: false, message: "השנה צריכה להיות בת ארבע ספרות.", fields: [dateInputs[2]] };
   }
   const year = Number(yearText);
   const month = monthText === "" ? null : Number(monthText);
   const day = dayText === "" ? null : Number(dayText);
   if (month !== null && (month < 1 || month > 12)) {
-    return { ok: false, message: "החודש צריך להיות בין 01 ל־12." };
+    return { ok: false, message: "החודש צריך להיות בין 01 ל־12.", fields: [dateInputs[1]] };
   }
   if (day !== null && !isRealDate(year, month, day)) {
-    return { ok: false, message: "היום לא קיים בחודש הזה." };
+    return { ok: false, message: "היום לא קיים בחודש הזה.", fields: [dateInputs[0]] };
   }
   let value = String(year);
   if (month !== null) value = `${String(month).padStart(2, "0")}/${value}`;
@@ -841,18 +900,18 @@ function recordOnOrAfter(value, minimum) {
 }
 
 function show(rawName, stroke, distance, rawTime = "", minimum = null, compare = "") {
-  formNote.textContent = "";
+  setFormNote("");
   const eventNames = matchingEvents(stroke, distance);
   if (!eventNames.length) {
     result.replaceChildren();
-    formNote.textContent = "השילוב הזה של סגנון ומרחק לא מופיע בקבצים.";
+    setFormNote("השילוב הזה של סגנון ומרחק לא מופיע בקבצים.", "error", { fields: [strokeInput, distanceInput] });
     return;
   }
 
   const manual = rawTime.trim() ? parseTime(rawTime) : null;
   if (rawTime.trim() && !manual) {
     result.replaceChildren();
-    formNote.textContent = "אפשר להזין רק ספרות.";
+    setFormNote("אפשר להזין רק ספרות.", "error");
     return;
   }
 
@@ -914,7 +973,7 @@ function render(swimmer, eventNames, manual, specific, minimum, compare, years =
     heading.textContent = swimmer.name;
   }
   const meta = document.createElement("p");
-  meta.textContent = `${swimmer.club} · ילידת ${swimmer.year}`;
+  meta.textContent = `${swimmer.club}, ילידת ${swimmer.year}`;
   identity.append(heading, meta);
   if (swimmer.updated) {
     const updated = document.createElement("p");
@@ -1009,7 +1068,7 @@ function poolCard(swimmer, eventName, pool, manual, specific, minimum, compare, 
 
   const rank = meetMonth || minimum ? field.findIndex((row) => row.id === swimmer.id) + 1 : shown.rank;
   const total = meetMonth || minimum ? field.length : rows.length;
-  appendResult(card, rank, total, swimmer.year, shown.time, `${shown.date} · ${shown.meet}`, "", false, monthPhrase(meetMonth));
+  appendResult(card, rank, total, swimmer.year, shown.time, `${shown.date}, ${shown.meet}`, "", false, monthPhrase(meetMonth));
   return card;
 }
 
@@ -1050,7 +1109,7 @@ function peerPoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, 
   }
 
   const timeText = manual ? manual.display : effectiveHit.time;
-  const whenText = manual ? "זמן שהוזן" : `${effectiveHit.date} · ${effectiveHit.meet}`;
+  const whenText = manual ? "זמן שהוזן" : `${effectiveHit.date}, ${effectiveHit.meet}`;
   if (!peerYear) {
     card.append(poolHeading(tableUrl(swimmer, eventName, pool), pool));
     appendTimeOnly(card, timeText, whenText);
@@ -1094,8 +1153,8 @@ function peerPoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, 
   );
   card.append(poolHeading(href, pool));
   const peerLabel = chosenSeason
-    ? `עונת ${targetSeason} · ${seasonShiftShort(offset)} עונת ${chosenSeason} (גיל ${seasonAge(chosenSeason, swimmer.year)})`
-    : `עונת ${targetSeason} · ${seasonShiftShort(offset)}`;
+    ? `עונת ${targetSeason}, ${seasonShiftShort(offset)} עונת ${chosenSeason} (גיל ${seasonAge(chosenSeason, swimmer.year)})`
+    : `עונת ${targetSeason}, ${seasonShiftShort(offset)}`;
   const sourceLabel = compared.winter ? "אליפות חורף 10-11" : monthPhrase(meetMonth);
   appendResult(
     card,
@@ -1106,7 +1165,7 @@ function peerPoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, 
     whenText,
     targetSeason,
     false,
-    [peerLabel, sourceLabel].filter(Boolean).join(" · "),
+    [peerLabel, sourceLabel].filter(Boolean).join(", "),
   );
   return card;
 }
@@ -1136,7 +1195,7 @@ function agePoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, r
   }
 
   const timeText = manual ? manual.display : effective.time;
-  const whenText = manual ? "זמן שהוזן" : `${effective.date} · ${effective.meet}`;
+  const whenText = manual ? "זמן שהוזן" : `${effective.date}, ${effective.meet}`;
   if (!years.length) {
     card.append(poolHeading(tableUrl(swimmer, eventName, pool), pool));
     appendTimeOnly(card, timeText, whenText);
@@ -1188,7 +1247,7 @@ function agePoolCard(swimmer, eventName, pool, manual, specific, minimum, hit, r
     meetMonth,
   );
   const age = chosen ? seasonAge(chosen, swimmer.year) : 0;
-  const ageLabel = [chosen && age ? `עונת ${chosen} (גיל ${age})` : "", monthPhrase(meetMonth)].filter(Boolean).join(" · ");
+  const ageLabel = [chosen && age ? `עונת ${chosen} (גיל ${age})` : "", monthPhrase(meetMonth)].filter(Boolean).join(", ");
   card.append(poolHeading(href, pool));
   appendResult(
     card,
@@ -1252,7 +1311,7 @@ function seasonPoolCard(swimmer, eventName, pool, manual, specific, minimum, row
   }
 
   const timeText = manual ? manual.display : effective.time;
-  const whenText = manual ? "זמן שהוזן" : `${effective.date} · ${effective.meet}`;
+  const whenText = manual ? "זמן שהוזן" : `${effective.date}, ${effective.meet}`;
   const meetMonth = nationalsOnly() ? monthKey(effective && effective.date) : "";
   const field = meetMonth
     ? datedRows(nationalMonthRows(swimmer.year, pool, eventName, meetMonth), minimum)
@@ -1288,7 +1347,7 @@ function seasonPoolCard(swimmer, eventName, pool, manual, specific, minimum, row
   const seasonLabel = [
     chosen && age ? (through ? `עד עונת ${anchor} (גיל ${age})` : `עונת ${anchor} (גיל ${age})`) : "",
     monthPhrase(meetMonth),
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(", ");
   card.append(poolHeading(href, pool));
   appendResult(card, placed.rank, placed.total, swimmer.year, timeText, whenText, anchor, through, seasonLabel);
   return card;

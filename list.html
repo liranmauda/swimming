@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>שיאים — ארנה 2026</title>
-  <link rel="stylesheet" href="styles.css?v=18">
+  <meta name="description" content="טבלת השיאים למשחה שנבחר, מהמהירה לאיטית.">
+  <title>שיאים, ארנה 2026</title>
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css?v=28">
   <script>
     document.documentElement.setAttribute("data-theme", "dark");
     try {
@@ -16,24 +19,26 @@
   </script>
 </head>
 <body>
-  <main class="wide">
-    <div class="topbar">
-      <fieldset class="theme">
-        <legend class="visually-hidden">מצב תצוגה</legend>
-        <label>בהיר<input type="radio" name="theme" value="light"></label>
-        <label>כהה<input type="radio" name="theme" value="dark" checked></label>
-        <label>לפי המערכת<input type="radio" name="theme" value="system"></label>
-      </fieldset>
-    </div>
-    <p class="back"><a id="back" href="index.html">חזרה לחיפוש</a></p>
+  <main class="wide container">
     <header class="mast">
-      <h1 id="title">שיאים</h1>
+      <div class="mast-row">
+        <div class="mast-copy">
+          <p class="back"><a id="back" href="index.html">חזרה לחיפוש</a></p>
+          <h1 id="title">שיאים</h1>
+        </div>
+        <fieldset class="theme">
+          <legend class="visually-hidden">מצב תצוגה</legend>
+          <label>בהיר<input type="radio" name="theme" value="light"></label>
+          <label>כהה<input type="radio" name="theme" value="dark" checked></label>
+          <label>לפי המערכת<input type="radio" name="theme" value="system"></label>
+        </fieldset>
+      </div>
       <p id="lede" class="lede"></p>
     </header>
     <div id="list"></div>
   </main>
   <script src="data.js?v=20"></script>
   <script src="theme.js?v=2"></script>
-  <script src="list.js?v=14"></script>
+  <script src="list.js?v=15"></script>
 </body>
 </html>

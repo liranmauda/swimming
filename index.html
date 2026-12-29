@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>שיא ומיקום — ארנה 2026</title>
-  <link rel="stylesheet" href="styles.css?v=18">
+  <meta name="description" content="מקום ושיא לבנות ילידות 2013, 2014 ו־2015, מבריכת 25 מטר ומבריכת 50 מטר.">
+  <title>שיא ומיקום, ארנה 2026</title>
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css?v=28">
   <script>
     document.documentElement.setAttribute("data-theme", "dark");
     try {
@@ -16,21 +19,22 @@
   </script>
 </head>
 <body>
-  <main>
-    <div class="topbar">
-      <fieldset class="theme">
-        <legend class="visually-hidden">מצב תצוגה</legend>
-        <label>בהיר<input type="radio" name="theme" value="light"></label>
-        <label>כהה<input type="radio" name="theme" value="dark" checked></label>
-        <label>לפי המערכת<input type="radio" name="theme" value="system"></label>
-      </fieldset>
-    </div>
+  <main class="container">
     <header class="mast">
-      <h1>שיא ומיקום</h1>
+      <div class="mast-row">
+        <h1>שיא ומיקום</h1>
+        <fieldset class="theme">
+          <legend class="visually-hidden">מצב תצוגה</legend>
+          <label>בהיר<input type="radio" name="theme" value="light"></label>
+          <label>כהה<input type="radio" name="theme" value="dark" checked></label>
+          <label>לפי המערכת<input type="radio" name="theme" value="system"></label>
+        </fieldset>
+      </div>
       <p class="lede">בנות ילידות 2013, 2014 ו־2015. מזינים שם מלא, סגנון ומרחק, ומקבלים את המקום והשיא מבריכת 25 מטר ומבריכת 50 מטר.</p>
     </header>
 
     <form id="lookup" class="panel">
+      <p id="form-note" class="form-note" role="status" tabindex="-1" hidden></p>
       <label>
         שם מלא
         <input id="name" name="name" list="name-list" autocomplete="off" required>
@@ -67,11 +71,11 @@
       <div id="date-field">
         <span>תאריך שיא מינימאלי <span class="optional">אופציונלי</span></span>
         <div class="time-entry">
-          <input id="date-day" name="date-day" inputmode="numeric" maxlength="2" pattern="[0-9]*" autocomplete="off" placeholder="DD" aria-label="יום" aria-describedby="date-hint">
+          <input id="date-day" name="date-day" inputmode="numeric" maxlength="2" pattern="[0-9]*" autocomplete="off" placeholder="יום" aria-label="יום" aria-describedby="date-hint">
           <span class="time-sep" aria-hidden="true">/</span>
-          <input id="date-month" name="date-month" inputmode="numeric" maxlength="2" pattern="[0-9]*" autocomplete="off" placeholder="MM" aria-label="חודש" aria-describedby="date-hint">
+          <input id="date-month" name="date-month" inputmode="numeric" maxlength="2" pattern="[0-9]*" autocomplete="off" placeholder="חודש" aria-label="חודש" aria-describedby="date-hint">
           <span class="time-sep" aria-hidden="true">/</span>
-          <input id="date-year" name="date-year" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="YYYY" aria-label="שנה" aria-describedby="date-hint">
+          <input id="date-year" name="date-year" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="שנה" aria-label="שנה" aria-describedby="date-hint">
         </div>
         <span id="date-hint" class="hint">יוצגו רק שיאים מהתאריך הזה ואילך, והמקום יחושב רק מולם. יום דורש חודש ושנה, וחודש דורש שנה.</span>
       </div>
@@ -129,7 +133,7 @@
                 <input id="peer-compare" type="checkbox" aria-describedby="peer-compare-hint" aria-controls="peer-years">
                 השוואה מול ילידות שנה אחרת, באותו גיל
               </label>
-              <p id="peer-compare-hint" class="hint">מסמנים שנתון אחד אחר, מבוגר או צעיר יותר. המקום מחושב מול שיא העונה השמור לבנות האלה כשהיו באותו גיל. העונה היא העונה המסומנת, ואם לא סומנה עונה — העונה שבה נקבע השיא. אם העונה לא שמורה, אין נתונים.</p>
+              <p id="peer-compare-hint" class="hint">מסמנים שנתון אחד אחר, מבוגר או צעיר יותר. המקום מחושב מול שיא העונה השמור לבנות האלה כשהיו באותו גיל. העונה היא העונה המסומנת, ואם לא סומנה עונה, העונה שבה נקבע השיא. אם העונה לא שמורה, אין נתונים.</p>
               <div id="peer-years" class="age-years" hidden>
                 <fieldset>
                   <legend class="visually-hidden">שנתון להשוואה באותו גיל</legend>
@@ -144,10 +148,9 @@
         </div>
       </div>
       <div class="actions">
-        <button type="submit">הצג</button>
+        <button type="submit" class="primary">הצג</button>
         <button type="button" id="clear" class="secondary">נקה</button>
       </div>
-      <p id="form-note" class="form-note" role="status"></p>
     </form>
 
     <section id="result" class="result" aria-live="polite"></section>
@@ -155,6 +158,6 @@
   </main>
   <script src="data.js?v=20"></script>
   <script src="theme.js?v=2"></script>
-  <script src="app.js?v=42"></script>
+  <script src="app.js?v=44"></script>
 </body>
 </html>
