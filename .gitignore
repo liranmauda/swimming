@@ -1,2 +1,13 @@
 __pycache__/
 *.pyc
+
+# Installed agent skills (project-local). Hand-written skills stay tracked.
+.cursor/skills/banner-design/
+.cursor/skills/brand/
+.cursor/skills/design/
+.cursor/skills/design-system/
+.cursor/skills/hallmark/
+.cursor/skills/slides/
+.cursor/skills/ui-styling/
+.cursor/skills/ui-ux-pro-max/
+.cursor/skills/unslop/

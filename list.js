@@ -96,9 +96,15 @@ if (!knownEvent || !knownPool || !knownYear) {
 
 if (nationalsOnly && knownEvent && knownPool && knownYear && lede.textContent) {
   const when = monthPhrase(meetMonth);
-  lede.textContent += when
-    ? ` רק אליפות ישראל ב${when}, באותו אורך בריכה, בלי מוקדמות.`
-    : " רק אליפות ישראל באותו אורך בריכה, בלי מוקדמות.";
+  const winterKey = `${peerYear}|${season}|${pool}|${eventName}`;
+  const winterList = peerYear && season && !meetMonth
+    && !((data.nationalSeasons || {})[winterKey] || []).length
+    && ((data.winterSeasons || {})[winterKey] || []).length;
+  lede.textContent += winterList
+    ? " אליפות חורף 10-11 מאותה עונה, באותו אורך בריכה, בלי מוקדמות."
+    : when
+      ? ` רק אליפות ישראל ב${when}, באותו אורך בריכה, בלי מוקדמות.`
+      : " רק אליפות ישראל באותו אורך בריכה, בלי מוקדמות.";
 }
 
 function monthPhrase(key) {
@@ -281,9 +287,14 @@ function ageSeasonRows(years, season, pool, eventName, swimmerId, rankedTime, re
 }
 
 function peerRows(peerYear, season, pool, eventName, swimmerId, rankedTime, recordDate) {
+  const key = `${peerYear}|${season}|${pool}|${eventName}`;
+  const nationalSeason = (data.nationalSeasons || {})[key] || [];
+  const winterSeason = (data.winterSeasons || {})[key] || [];
   const source = nationalsOnly && meetMonth
     ? monthRows(peerYear, pool, eventName)
-    : (seasonStore()[`${peerYear}|${season}|${pool}|${eventName}`] || []);
+    : nationalsOnly
+      ? (nationalSeason.length ? nationalSeason : winterSeason)
+      : (seasonStore()[key] || []);
   if (!source.length) return [];
   const rows = source.map((row) => ({
     ...row,
