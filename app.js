@@ -1417,6 +1417,11 @@ function appendResult(card, rank, total, year, timeText, whenText, season = "", 
   cohort.className = "cohort";
   cohort.textContent = `ילידות ${year}`;
   place.append(cohort);
+  const pct = total > 1 ? Math.round(((total - rank) / (total - 1)) * 100) : 100;
+  const percentile = document.createElement("span");
+  percentile.className = "cohort";
+  percentile.textContent = `(אחוזון ${pct})`;
+  place.append(percentile);
   if (season || seasonLabel) {
     const seasonLine = document.createElement("span");
     seasonLine.className = "season-label";
