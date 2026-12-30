@@ -156,6 +156,12 @@ select:disabled {
   color: var(--color-muted);
 }
 
+#time-field,
+#date-field {
+  display: grid;
+  gap: var(--space-xs);
+}
+
 #time-field.is-disabled { cursor: not-allowed; }
 
 .time-entry {
@@ -496,6 +502,8 @@ button.is-on {
 
 .suggestions { margin-top: var(--space-xs); }
 
+#list { margin-top: var(--space-lg); }
+
 .sheet {
   overflow: auto;
   max-height: 40rem;
@@ -608,8 +616,19 @@ html[data-theme="dark"] button:active { translate: none; }
 @media (max-width: 40rem) {
   .pair,
   .pools { grid-template-columns: minmax(0, 1fr); }
-  .who { display: block; }
-  .sheet { overflow: visible; max-height: none; }
+  .who {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-md);
+    margin-bottom: var(--space-lg);
+  }
+  .who > :not(button) { justify-self: stretch; }
+  .event-block[open] > summary { margin-bottom: var(--space-lg); }
+  .sheet {
+    overflow: visible;
+    max-height: none;
+    padding-inline: var(--space-md);
+  }
   .records { min-width: 0; }
   .records thead {
     position: absolute;
@@ -632,7 +651,7 @@ html[data-theme="dark"] button:active { translate: none; }
     display: grid;
     grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
     gap: var(--space-sm);
-    padding: 0;
+    padding: 0 var(--space-xs);
     border: 0;
   }
   .records td::before {
