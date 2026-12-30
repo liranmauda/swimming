@@ -88,6 +88,7 @@ const seasonButton = document.querySelector("#season-pick");
 const seasonPanel = document.querySelector("#season-panel");
 const seasonOptions = document.querySelector("#season-options");
 const seasonEmpty = document.querySelector("#season-empty");
+const seasonHint = document.querySelector("#season-hint");
 const advancedButton = document.querySelector("#advanced");
 const advancedPanel = document.querySelector("#advanced-panel");
 const seasonRankInput = document.querySelector("#season-rank");
@@ -622,6 +623,9 @@ function ensureSeasons(swimmer) {
 }
 
 function renderSeasons(swimmer, selected) {
+  seasonHint.textContent = swimmer
+    ? `הגיל בסוגריים הוא הגיל של ${swimmer.name} בעונה הזו. העונה המסומנת חלה על כל ההשוואות.`
+    : "הגיל בסוגריים הוא הגיל בעונה הזו. העונה המסומנת חלה על כל ההשוואות.";
   seasonOptions.replaceChildren();
   const legend = document.createElement("legend");
   legend.className = "visually-hidden";
@@ -939,19 +943,19 @@ function splitEvent(eventName) {
 }
 
 function matchingEvents(stroke, distance) {
-  const events = data.events.filter((eventName) => {
+  const strokeIndex = (name) => {
+    const index = strokeOrder.indexOf(name);
+    return index < 0 ? strokeOrder.length : index;
+  };
+  return data.events.filter((eventName) => {
     const parts = splitEvent(eventName);
     const strokeMatches = stroke === "הכל" || stroke === parts.stroke;
     const distanceMatches = distance === "הכל" || distance === parts.distance;
     return strokeMatches && distanceMatches;
-  });
-  if (stroke !== "הכל") return events;
-  return events.sort((leftName, rightName) => {
+  }).sort((leftName, rightName) => {
     const left = splitEvent(leftName);
     const right = splitEvent(rightName);
-    const byStroke = strokeOrder.indexOf(left.stroke) - strokeOrder.indexOf(right.stroke);
-    if (byStroke) return byStroke;
-    return distancesByStroke["הכל"].indexOf(left.distance) - distancesByStroke["הכל"].indexOf(right.distance);
+    return strokeIndex(left.stroke) - strokeIndex(right.stroke) || Number(left.distance) - Number(right.distance);
   });
 }
 
@@ -1007,21 +1011,48 @@ function render(swimmer, eventNames, manual, specific, minimum, compare, years =
     eventLabel.textContent = shownEvents[0].eventName;
     who.append(eventLabel);
   }
+  const toggleAll = shownEvents.length > 1 ? collapseAllButton(wrap) : null;
+  if (toggleAll) who.append(toggleAll);
   wrap.append(who);
 
   for (const { eventName, cards } of shownEvents) {
-    wrap.append(eventSection(cards, shownEvents.length > 1 ? eventName : ""));
+    wrap.append(eventSection(cards, shownEvents.length > 1 ? eventName : "", toggleAll));
   }
   result.replaceChildren(wrap);
 }
 
-function eventSection(cards, title) {
-  const block = document.createElement("section");
+function collapseAllButton(root) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "collapse-all";
+  button.textContent = "כווץ הכל";
+  button.setAttribute("aria-expanded", "true");
+  button.addEventListener("click", () => {
+    const blocks = [...root.querySelectorAll("details.event-block")];
+    const open = !blocks.some((block) => block.open);
+    for (const block of blocks) block.open = open;
+    syncCollapseAll(button, root);
+  });
+  return button;
+}
+
+function syncCollapseAll(button, root) {
+  const anyOpen = [...root.querySelectorAll("details.event-block")].some((block) => block.open);
+  button.textContent = anyOpen ? "כווץ הכל" : "הרחב הכל";
+  button.setAttribute("aria-expanded", String(anyOpen));
+}
+
+function eventSection(cards, title, toggleAll) {
+  const block = document.createElement(title ? "details" : "section");
   block.className = "event-block";
   if (title) {
+    block.open = true;
+    const summary = document.createElement("summary");
     const heading = document.createElement("h3");
     heading.textContent = title;
-    block.append(heading);
+    summary.append(heading);
+    block.append(summary);
+    block.addEventListener("toggle", () => syncCollapseAll(toggleAll, block.parentElement));
   }
   const pools = document.createElement("div");
   pools.className = "pools";

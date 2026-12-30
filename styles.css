@@ -375,6 +375,45 @@ button.is-on {
   font-weight: 600;
 }
 
+.who > .collapse-all { align-self: start; }
+
+.event-block > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: fit-content;
+  max-width: 100%;
+  padding-block: var(--space-2xs);
+  cursor: pointer;
+  list-style: none;
+}
+
+.event-block > summary::-webkit-details-marker { display: none; }
+
+.event-block > summary::before {
+  content: "";
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-0.1em) rotate(45deg);
+  flex: none;
+}
+
+.event-block[open] > summary { margin-bottom: var(--space-sm); }
+
+.event-block[open] > summary::before { transform: translateY(0.12em) rotate(-135deg); }
+
+.event-block > summary h3 { margin: 0; }
+
+.event-block > summary:hover h3 { color: var(--color-accent-2); }
+
+.event-block > summary:focus-visible {
+  outline: var(--space-3xs) solid var(--color-focus);
+  outline-offset: var(--space-3xs);
+  border-radius: var(--radius-stock);
+}
+
 .event-block + .event-block { margin-top: var(--space-lg); }
 
 .pools {
